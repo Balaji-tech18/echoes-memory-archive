@@ -44,8 +44,63 @@ export function scanFiles(cwd: string, files: readonly string[]): { file: string
   return results;
 }
 
+export interface HistoryFinding {
+  commit: string;
+  file: string;
+  rule: string;
+  preview: string;
+}
+
+/**
+ * Scans every line ever added in any commit on any ref. Run before publishing a repository:
+ * a secret removed in a later commit is still public in the history.
+ */
+export function scanHistory(cwd: string): { commits: number; findings: HistoryFinding[] } {
+  const log = execFileSync('git', ['log', '--all', '-p', '--no-color', '--no-ext-diff', '--format=commit %H'], {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 1024 * 1024 * 1024,
+  });
+  const findings: HistoryFinding[] = [];
+  let commit = '';
+  let file = '';
+  let commits = 0;
+  let added: string[] = [];
+  const flush = () => {
+    if (added.length > 0 && !SKIPPED_FILES.has(file) && !BINARY_EXTENSIONS.has(extname(file).toLowerCase())) {
+      for (const f of findSecrets(added.join('\n'))) findings.push({ commit: commit.slice(0, 7), file, rule: f.rule, preview: f.preview });
+    }
+    added = [];
+  };
+  for (const line of log.split('\n')) {
+    if (line.startsWith('commit ')) {
+      flush();
+      commit = line.slice(7).trim();
+      commits++;
+    } else if (line.startsWith('+++ ')) {
+      flush();
+      file = line.slice(4).replace(/^b\//, '').trim();
+    } else if (line.startsWith('+')) {
+      added.push(line.slice(1));
+    }
+  }
+  flush();
+  return { commits, findings };
+}
+
 function main(): void {
   const cwd = process.cwd();
+  if (process.argv.includes('--history')) {
+    const { commits, findings } = scanHistory(cwd);
+    if (findings.length === 0) {
+      console.log(`check-secrets --history: no credentials found in ${commits} commits.`);
+      return;
+    }
+    for (const f of findings) console.error(`${f.commit} ${f.file}  ${f.rule}  ${f.preview}`);
+    console.error('\ncheck-secrets --history: credentials exist in git history. Rotate them, and rewrite history before publishing.');
+    process.exitCode = 1;
+    return;
+  }
   const files = listCandidateFiles(cwd);
   const results = scanFiles(cwd, files);
   if (results.length === 0) {
