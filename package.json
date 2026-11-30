@@ -24,7 +24,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "check:secrets": "node scripts/check-secrets.mjs",
+    "check:secrets": "node scripts/check-secrets.ts",
     "verify": "npm run lint && npm run typecheck && npm test && npm run check:secrets",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env src/server/db/migrate-cli.ts"
