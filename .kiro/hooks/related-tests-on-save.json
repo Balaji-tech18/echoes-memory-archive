@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Related tests on save",
+      "trigger": "PostFileSave",
+      "description": "After the agent saves a server, shared, script or integration-test file, runs only the Vitest tests affected by it and reports a pass/fail summary.",
+      "matcher": "(src[\\\\/](server|shared)|scripts|tests[\\\\/]integration)[\\\\/].+\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/related-tests-on-save.ts \"{{filePath}}\"",
+        "timeout": 120
+      }
+    }
+  ]
+}

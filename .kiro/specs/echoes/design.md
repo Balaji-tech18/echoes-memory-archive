@@ -888,17 +888,19 @@ Coverage target: at least 80% of lines in `src/shared` and `src/server/services|
 | `design-system.md` | when client files are in context |
 | `testing-guidelines.md` | when test files are in context |
 
-**Hooks** (`.kiro/hooks/*.json`, created with Kiro's hook tooling, with each trigger verified in task 1.4):
+**Hooks** (`.kiro/hooks/*.json`, created with Kiro's hook tooling and verified in task 1.4; evidence in `docs/kiro-usage.md`):
 
 | Hook | Trigger | Action | Purpose |
 |---|---|---|---|
-| `secret-guard` | PreToolUse on write tools | `node scripts/hooks/secret-guard.mjs`, exit 2 to block | Stops credentials from being written into the repo |
-| `typecheck-on-save` | PostFileSave, `\.(ts\|tsx)$` | `npm run -s typecheck` | Catches type errors immediately |
-| `related-tests-on-save` | PostFileSave, `src[\\/](server\|shared)[\\/]` | `node scripts/hooks/related-tests.mjs` (runs `vitest related <file> --run`) | Runs the tests affected by each change |
-| `api-db-test-check` | PostFileSave on routes, services and the DB schema | Agent prompt: confirm or add tests per `testing-guidelines.md` | Ensures API and DB changes ship with tests |
-| `session-context` | SessionStart | `node scripts/hooks/session-context.mjs` | Prints the Node version check, configured capabilities (names only) and the next open tasks |
+| `secret-guard` | PreToolUse, matcher `fs_write\|fs_append\|str_replace\|write` | `node scripts/hooks/secret-guard.ts`, exit 2 to block | Stops credentials from being written into the repo |
+| `typecheck-on-save` | PostFileSave, `\.(ts\|tsx)$` | `node scripts/hooks/typecheck-on-save.ts` (incremental `tsc` for the owning project) | Catches type errors immediately |
+| `related-tests-on-save` | PostFileSave under `src/server`, `src/shared`, `scripts`, `tests/integration` | `node scripts/hooks/related-tests-on-save.ts` (runs `vitest related <files> --run`) | Runs the tests affected by each change |
+| `require-tests` | PostFileSave on routes, services, search, ai, jobs, DB schema and SQL migrations | `node scripts/hooks/require-tests.ts` (checks the test files the testing guidelines require) | Ensures API and DB changes ship with tests |
+| `commit-gate` | PreToolUse on shell commands | `node scripts/hooks/commit-gate.ts`, exit 2 blocks `git commit` | Stops commits while a save-time check is still failing |
+| `check-status` | UserPromptSubmit | `node scripts/hooks/check-status.ts` | Reports save-time checks that are still failing, so they reach the agent |
+| `session-context` | SessionStart | `node scripts/hooks/session-context.ts` | Prints the Node version check, configured variables (names only), git state and the next open tasks |
 
-If verification shows that a command's output isn't returned to the agent for a trigger, that hook becomes an agent-prompt hook or is removed, and the result is recorded in `docs/kiro-usage.md`.
+Verification showed that Kiro doesn't return PostFileSave command output to the agent. The save hooks therefore record their results in `.cache/hooks/*.last-run.json`. `commit-gate` and `check-status` re-run any recorded failure and surface the ones that still fail, through the two triggers whose output does reach the agent (PreToolUse stderr and UserPromptSubmit stdout). The planned agent-prompt hook `api-db-test-check` became the `require-tests` command hook, because a deterministic file check needs no model call or credits.
 
 **Custom agents** (`.kiro/agents/*.md`): `echoes-frontend`, `echoes-backend`, `echoes-ai`, `echoes-security-reviewer` (read-only plus audit commands), `echoes-qa` (tests only). Each has a written write scope that doesn't overlap the others, plus steering resources.
 
@@ -912,7 +914,8 @@ If verification shows that a command's output isn't returned to the agent for a 
 | Slow network (8-minute installs, model downloads) | The cached model is kept in `.cache/models`; installs are batched; Playwright installs only Chromium |
 | e5 similarity scores are compressed | Hybrid gate plus calibration on the fixture set; the threshold is configurable per model |
 | `gpt-transcribe` returns no segment timestamps | Segments are optional in the data model and UI |
-| Hook output forwarding for PostFileSave is unclear | Verified in task 1.4, with a fallback to agent-prompt hooks |
+| Hook output forwarding for PostFileSave is unclear | Resolved in task 1.4: output isn't forwarded, so results are recorded and relayed by `commit-gate` and `check-status` (§24) |
+| Kiro starts hooks in `d:\kiroween_26` with a lowercase drive letter, and Vitest fails to load its config from such a path | Hook scripts switch to the canonical path first (`useCanonicalCwd` in `scripts/hooks/lib/hook-io.ts`) |
 | PGlite allows one process per data directory | The dev server owns the database; CLI scripts use their own temporary instance or call the API; documented |
 | Hosting RAM with local embeddings | ≥ 1 GB hosts, or cloud embeddings with consent |
 | HEIC photos | Clear rejection message with conversion advice |
@@ -924,3 +927,8 @@ If verification shows that a command's output isn't returned to the agent for a 
 - Supabase isn't used (AD-2, AD-3). A Supabase Postgres database and Supabase Storage (through its S3 endpoint) remain valid production targets.
 
 Later deviations are appended here with the date and the task that caused them.
+
+**30 Nov 2026, tasks 1.3–1.4:**
+- Hook and secret-scan scripts are TypeScript run by Node's type stripping (`.ts`, not `.mjs`), so the scripts share the project's lint and typecheck.
+- Two hooks were added beyond the plan, `commit-gate` and `check-status`, because PostFileSave output doesn't reach the agent (§24).
+- `api-db-test-check` became the command hook `require-tests` (§24).

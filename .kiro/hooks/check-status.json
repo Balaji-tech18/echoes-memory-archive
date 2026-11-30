@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check status on prompt",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/check-status.ts"
+      },
+      "description": "When a message is sent to the agent, re-runs any save-time check that last failed and reports the ones still failing, so failures from PostFileSave hooks (whose output Kiro doesn't forward) reach the agent. Silent when everything passes.",
+      "enabled": true
+    }
+  ]
+}

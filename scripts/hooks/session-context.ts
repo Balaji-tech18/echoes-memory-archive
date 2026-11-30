@@ -3,6 +3,7 @@
 // the next open spec tasks.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { recordRun } from './lib/hook-io.ts';
 
 const AI_VARIABLES = [
   'GROQ_API_KEY',
@@ -40,6 +41,7 @@ function git(args: string[]): string {
 }
 
 function main(): void {
+  recordRun('session-context', { file: null, ok: true, report: 'session started' });
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { engines?: { node?: string } };
   const major = Number(process.versions.node.split('.')[0]);
   const nodeLine = `Node ${process.version} (project requires ${pkg.engines?.node ?? 'n/a'})${major >= 24 ? '' : ' — TOO OLD, upgrade before running anything'}`;

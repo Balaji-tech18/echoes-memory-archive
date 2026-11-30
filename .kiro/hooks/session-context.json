@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Session context",
+      "trigger": "SessionStart",
+      "description": "At session start, reports the Node version check, which AI and database variables are configured (names only, never values), git state, and the next open spec tasks.",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/session-context.ts",
+        "timeout": 20
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Typecheck on save",
+      "trigger": "PostFileSave",
+      "description": "After the agent saves a .ts or .tsx file, typechecks the project that owns it (client, server or both for shared code) and reports errors back to the agent.",
+      "matcher": "\\.(ts|tsx)$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/typecheck-on-save.ts \"{{filePath}}\"",
+        "timeout": 120
+      }
+    }
+  ]
+}

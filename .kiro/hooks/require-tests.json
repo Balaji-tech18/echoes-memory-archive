@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Require tests for API and database changes",
+      "trigger": "PostFileSave",
+      "description": "After the agent saves an API route, service, database schema or migration, checks that the matching integration, authorization-matrix, RLS and deletion-residue tests exist, and lists any that are missing.",
+      "matcher": "(src[\\\\/]server[\\\\/](routes|services|search|ai|jobs|db[\\\\/]schema)[\\\\/][\\w-]+\\.ts|drizzle[\\\\/][\\w-]+\\.sql)$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/require-tests.ts \"{{filePath}}\"",
+        "timeout": 20
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 // matching tests exist (testing-guidelines.md) and prints what is missing. Silent when complete.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { readStdin, savedFilePath } from './lib/hook-io.ts';
+import { readStdin, recordRun, savedFilePath, useCanonicalCwd } from './lib/hook-io.ts';
 
 function integrationTestsMentioning(needle: string): string[] {
   const dir = 'tests/integration';
@@ -46,14 +46,17 @@ export function missingTests(file: string): string[] {
 }
 
 async function main(): Promise<void> {
+  useCanonicalCwd();
   const file = savedFilePath(await readStdin(), process.argv);
   if (!file) return;
   const missing = missingTests(file);
-  if (missing.length === 0) return;
-  console.log(
-    `require-tests: ${basename(file)} changed, but these are missing:\n- ${missing.join('\n- ')}\n` +
-      'Add them before marking the task complete (see .kiro/steering/testing-guidelines.md).',
-  );
+  const report =
+    missing.length === 0
+      ? `require-tests: tests for ${basename(file)} are in place`
+      : `require-tests: ${basename(file)} changed, but these are missing:\n- ${missing.join('\n- ')}\n` +
+        'Add them before marking the task complete (see .kiro/steering/testing-guidelines.md).';
+  recordRun('require-tests', { file, ok: missing.length === 0, report });
+  if (missing.length > 0) console.log(report);
 }
 
 if (import.meta.main) await main();

@@ -1,7 +1,7 @@
 // Kiro PostFileSave hook: typechecks the TypeScript project that owns the saved file and prints
 // the result. Always exits 0 so the output reaches the agent; failures are reported as text.
 import { spawnSync } from 'node:child_process';
-import { clip, enqueueAndDrain, plain, readStdin, savedFilePath } from './lib/hook-io.ts';
+import { clip, enqueueAndDrain, plain, readStdin, recordRun, savedFilePath, useCanonicalCwd } from './lib/hook-io.ts';
 
 export function projectsFor(file: string): string[] {
   if (!/\.(ts|tsx)$/.test(file)) return [];
@@ -30,6 +30,7 @@ function typecheck(project: string): { ok: boolean; output: string } {
 }
 
 async function main(): Promise<void> {
+  useCanonicalCwd();
   const file = savedFilePath(await readStdin(), process.argv);
   if (!file || projectsFor(file).length === 0) return;
   // One run covers every file saved before it started, so bursts of writes typecheck once or twice.
@@ -38,9 +39,13 @@ async function main(): Promise<void> {
     const label = files.length === 1 ? files[0] : `${files.length} saved files`;
     return projects.map((project) => {
       const { ok, output } = typecheck(project);
-      if (ok) return `typecheck (${project}): no errors after saving ${label}`;
       const count = (output.match(/error TS\d+/g) ?? []).length;
-      return `typecheck (${project}): ${count} error(s) after saving ${label}. Fix them before continuing:\n${clip(output, 25)}`;
+      const line = ok
+        ? `typecheck (${project}): no errors after saving ${label}`
+        : `typecheck (${project}): ${count} error(s) after saving ${label}. Fix them before continuing:\n${clip(output, 25)}`;
+      // One record per project, so a later client run can't hide a failing server typecheck.
+      recordRun(`typecheck-${project}`, { file, ok, report: line });
+      return line;
     });
   });
   if (report) console.log(report.join('\n'));

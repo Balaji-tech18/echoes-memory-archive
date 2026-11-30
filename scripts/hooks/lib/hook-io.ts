@@ -1,7 +1,29 @@
 // Shared helpers for Kiro hook scripts: read the event from stdin, find the saved file,
 // serialize heavy checks with a lock file, and keep printed output short.
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  appendFileSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
+
+/**
+ * Kiro starts hooks in the workspace path as typed (`d:\kiroween_26`). Vitest fails to load its
+ * config when the drive letter's case differs from the real path, so hooks switch to the canonical
+ * path (`D:\kiroween_26`) before doing anything else.
+ */
+export function useCanonicalCwd(): string {
+  const canonical = realpathSync.native(process.cwd());
+  if (canonical !== process.cwd()) process.chdir(canonical);
+  return canonical;
+}
 
 export async function readStdin(timeoutMs = 2_000): Promise<string> {
   if (process.stdin.isTTY) return '';
@@ -93,6 +115,19 @@ export async function enqueueAndDrain<T>(name: string, item: string, fn: (items:
     return items.length === 0 ? null : fn([...new Set(items)]);
   });
   return result ?? null;
+}
+
+/**
+ * Records that a hook ran and what it reported. Kiro does not forward stdout for every trigger, so
+ * these files are the evidence used to verify triggers and the source the report relay reads.
+ */
+export function recordRun(name: string, run: { file: string | null; ok: boolean; report: string }): void {
+  try {
+    mkdirSync('.cache/hooks', { recursive: true });
+    writeFileSync(`.cache/hooks/${name}.last-run.json`, JSON.stringify({ at: new Date().toISOString(), ...run }, null, 2));
+  } catch {
+    // Recording is best effort and must never change a hook's outcome.
+  }
 }
 
 export function clip(text: string, maxLines: number): string {

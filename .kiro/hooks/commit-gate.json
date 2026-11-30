@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Commit gate",
+      "trigger": "PreToolUse",
+      "description": "Before the agent runs a shell command, blocks `git commit` (exit 2) while a typecheck, related-test or required-test check recorded by the save hooks still fails. Failing checks are re-run first, so stale failures never block.",
+      "matcher": "execute_pwsh|shell|bash|pwsh|command",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/commit-gate.ts",
+        "timeout": 240
+      }
+    }
+  ]
+}

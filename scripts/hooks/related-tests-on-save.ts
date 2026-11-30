@@ -1,7 +1,7 @@
 // Kiro PostFileSave hook: runs only the Vitest tests affected by the saved server, shared or
 // script file and prints a short summary. Always exits 0 so the output reaches the agent.
 import { spawnSync } from 'node:child_process';
-import { clip, enqueueAndDrain, plain, readStdin, savedFilePath } from './lib/hook-io.ts';
+import { clip, enqueueAndDrain, plain, readStdin, recordRun, savedFilePath, useCanonicalCwd } from './lib/hook-io.ts';
 
 export function isRelevant(file: string): boolean {
   return /^(src\/server|src\/shared|scripts|tests\/integration)\/.+\.ts$/.test(file);
@@ -17,6 +17,7 @@ export function summarize(output: string): string {
 }
 
 async function main(): Promise<void> {
+  useCanonicalCwd();
   const file = savedFilePath(await readStdin(), process.argv);
   if (!file || !isRelevant(file)) return;
   // One run covers every file saved before it started (see enqueueAndDrain).
@@ -28,7 +29,9 @@ async function main(): Promise<void> {
     );
     const status = result.status === 0 ? 'passed' : 'FAILED';
     const label = files.length === 1 ? files[0] : `${files.length} saved files (${files.join(', ')})`;
-    return `related tests for ${label}: ${status}\n${summarize(`${result.stdout ?? ''}${result.stderr ?? ''}`)}`;
+    const text = `related tests for ${label}: ${status}\n${summarize(`${result.stdout ?? ''}${result.stderr ?? ''}`)}`;
+    recordRun('related-tests-on-save', { file, ok: result.status === 0, report: text });
+    return text;
   });
   if (report) console.log(report);
 }

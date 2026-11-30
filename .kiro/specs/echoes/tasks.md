@@ -7,7 +7,7 @@ This plan implements the requirements in `requirements.md` following `design.md`
 - `P#` marks a correctness property from design.md §21.
 - Tasks marked `*` are optional stretch goals (P2).
 
-**Status:** Phase 0 (inspection, feasibility, specs, steering) is complete. Phase 1 is waiting for the toolchain upgrade and plan approval.
+**Status:** Phase 0 is complete. Phase 1 is in progress (Node 26.13.1 installed; stack approved on 30 Nov 2026).
 
 - [x] 0. Discovery and specification
   - [x] 0.1 Inspect the workspace, runtimes and Kiro configuration; check current package versions and AI provider documentation
@@ -16,27 +16,28 @@ This plan implements the requirements in `requirements.md` following `design.md`
   - _Requirements: 51.1, 51.2_
 
 - [ ] 1. Phase 1 — Foundation
-  - [ ] 1.1 Toolchain and repository
+  - [x] 1.1 Toolchain and repository
     - Confirm Node ≥ 24.15 (or 26.x). Stop with instructions if it is older.
     - Create `package.json` (engines, `type: module`, `#shared/* #server/* #client/*` subpath imports, scripts), `.nvmrc`, `.editorconfig`, the MIT `LICENSE` and `.vscode/extensions.json`.
     - Verify: `node -v` passes the check; `git status` shows no ignored files tracked.
     - _Requirements: 51.1, 53.1, 53.4_
-  - [ ] 1.2 Scaffold the app
+  - [x] 1.2 Scaffold the app
     - Vite 8 + React 19 + TypeScript 6. Separate tsconfigs for client, server and shared, with `erasableSyntaxOnly`.
     - Tailwind 4 through `@tailwindcss/vite`, Hono server entry and `createApp()`, and a Vite dev proxy for `/api`.
     - ESLint 9 (typescript-eslint, jsx-a11y, react-hooks) and Prettier. Vitest projects `node` and `jsdom`.
     - The `dev` script runs Vite and `node --watch src/server/main.ts`.
     - Verify: `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass; `GET /api/health` returns 200 through the Vite proxy.
     - _Requirements: 52.5, 53.2_
-  - [ ] 1.3 Secret scanning
-    - Write `scripts/check-secrets.mjs`: patterns for OpenAI, Groq, Google, AWS, generic `*_KEY`/`*_SECRET` assignments, private keys, and URLs with embedded passwords; placeholders allowed. Wire it into `npm run check:secrets` and `verify`.
-    - Write `scripts/hooks/secret-guard.mjs`: reads the PreToolUse JSON from stdin, scans the proposed content, exits 2 with a reason when it finds a credential.
+  - [x] 1.3 Secret scanning
+    - Write `scripts/check-secrets.ts`: patterns for OpenAI, Groq, Google, AWS, generic `*_KEY`/`*_SECRET` assignments, private keys, and URLs with embedded passwords; placeholders allowed. Wire it into `npm run check:secrets` and `verify`.
+    - Write `scripts/hooks/secret-guard.ts`: reads the PreToolUse JSON from stdin, scans the proposed content, exits 2 with a reason when it finds a credential.
     - Add unit tests for both scripts, using synthetic key-shaped strings built at runtime.
     - Verify: tests pass; the scanner reports zero findings in the repository.
     - _Requirements: 43.7_
   - [ ] 1.4 Kiro hooks, created with Kiro's hook tooling, with every trigger verified
-    - `secret-guard` (PreToolUse on write tools), `typecheck-on-save` (PostFileSave on `.ts`/`.tsx`), `related-tests-on-save` (PostFileSave under `src/server` and `src/shared`, through `scripts/hooks/related-tests.mjs`), `api-db-test-check` (PostFileSave on routes, services and schema; agent prompt), and `session-context` (SessionStart, through `scripts/hooks/session-context.mjs`).
+    - `secret-guard` (PreToolUse on write tools), `typecheck-on-save` (PostFileSave on `.ts`/`.tsx`), `related-tests-on-save` (PostFileSave under `src/server`, `src/shared`, `scripts`, `tests/integration`), `require-tests` (PostFileSave on routes, services and schema; replaces the planned agent-prompt hook), `commit-gate` (PreToolUse on shell), `check-status` (UserPromptSubmit) and `session-context` (SessionStart). All scripts are in `scripts/hooks/*.ts`.
     - Verify each trigger by causing it (for example, attempting a write that contains a synthetic key and confirming it is blocked). Record which outputs reach the agent. Convert or remove any hook that has no effect. Document everything in `docs/kiro-usage.md`.
+    - Status: 6 of 7 triggers verified on 30 Nov 2026. `session-context` (SessionStart) is pending: check the box once `.cache/hooks/session-context.last-run.json` appears after a new session starts.
     - _Requirements: 51.3_
   - [ ] 1.5 Custom agents
     - In `.kiro/agents/`, create `echoes-frontend`, `echoes-backend`, `echoes-ai`, `echoes-security-reviewer` (read-only plus audit commands) and `echoes-qa` (tests only), with write scopes that don't overlap and steering resources.
