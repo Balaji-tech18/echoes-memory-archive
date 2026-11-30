@@ -1,0 +1,131 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/fraunces/full.css';
+@import '@fontsource-variable/fraunces/full-italic.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+/*
+  "Warm archive" design tokens (.kiro/steering/design-system.md).
+  Contrast pairs are verified by src/client/styles/contrast.test.ts — add a row there for any new pair.
+*/
+@theme {
+  --color-ivory-50: #fcf9f3;
+  --color-ivory-100: #f5eee1;
+  --color-parchment-100: #f5eee1;
+  --color-parchment-200: #eadfcb;
+  --color-parchment-300: #d8c8ae;
+  --color-ink-900: #1f1a16;
+  --color-ink-700: #4a4038;
+  --color-ink-500: #6b5f55;
+  --color-amber-700: #8a5a14;
+  --color-amber-400: #d9a441;
+  --color-gold-300: #e8c77a;
+  --color-midnight-950: #12100e;
+  --color-midnight-900: #1b1714;
+  --color-midnight-800: #27211c;
+  --color-mist-300: #c9bba8;
+  --color-danger-700: #9b2c2c;
+  --color-success-700: #3f6b3a;
+  --color-info-700: #2f5d73;
+  --color-chapter-amber: #f6e7c8;
+  --color-chapter-sage: #e1eadb;
+  --color-chapter-rose: #f3deda;
+  --color-chapter-slate: #dde3e8;
+  --color-chapter-plum: #e8ddea;
+  --color-chapter-teal: #d7e8e6;
+
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --text-xs: 0.875rem;
+  --text-sm: 1rem;
+  --text-base: 1.125rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.25rem;
+  --text-3xl: 3rem;
+
+  --radius-input: 6px;
+  --radius-card: 10px;
+  --radius-photo: 2px;
+
+  --shadow-soft: 0 1px 2px rgb(31 26 22 / 0.06), 0 8px 24px rgb(31 26 22 / 0.08);
+  --shadow-lifted: 0 2px 4px rgb(31 26 22 / 0.08), 0 16px 40px rgb(31 26 22 / 0.12);
+
+  --ease-gentle: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html {
+    font-size: 100%;
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  html[data-text-scale='large'] {
+    font-size: 112.5%;
+  }
+  html[data-text-scale='larger'] {
+    font-size: 125%;
+  }
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-ivory-50);
+    color: var(--color-ink-900);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.6;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    font-variation-settings: 'SOFT' 50, 'WONK' 0;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-amber-700);
+    outline-offset: 2px;
+  }
+  .theme-dark {
+    color-scheme: dark;
+    background-color: var(--color-midnight-950);
+    color: var(--color-ivory-100);
+  }
+  .theme-dark :focus-visible {
+    outline-color: var(--color-gold-300);
+  }
+  ::selection {
+    background-color: var(--color-gold-300);
+    color: var(--color-ink-900);
+  }
+}
+
+/* Reduced motion: honoured from the OS setting and from the in-app preference (Req 47.6). */
+@media (prefers-reduced-motion: reduce) {
+  html[data-motion='system'] *,
+  html[data-motion='system'] *::before,
+  html[data-motion='system'] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html[data-motion='reduce'] *,
+html[data-motion='reduce'] *::before,
+html[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

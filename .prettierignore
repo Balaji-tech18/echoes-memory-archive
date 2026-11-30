@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+.data
+.cache
+storage
+drizzle/meta
+package-lock.json
+*.log
+.kiro/specs
