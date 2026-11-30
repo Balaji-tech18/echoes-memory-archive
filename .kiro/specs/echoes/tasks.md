@@ -1,0 +1,251 @@
+# Implementation Plan
+
+This plan implements the requirements in `requirements.md` following `design.md`.
+
+- Each sub-task is a verifiable increment.
+- Check a box only after the task's **Verify** step passes and `npm run verify` is green (see `.kiro/steering/testing-guidelines.md`).
+- `P#` marks a correctness property from design.md §21.
+- Tasks marked `*` are optional stretch goals (P2).
+
+**Status:** Phase 0 (inspection, feasibility, specs, steering) is complete. Phase 1 is waiting for the toolchain upgrade and plan approval.
+
+- [x] 0. Discovery and specification
+  - [x] 0.1 Inspect the workspace, runtimes and Kiro configuration; check current package versions and AI provider documentation
+  - [x] 0.2 Run feasibility spikes (PGlite RLS + pgvector + FTS + trigram; local multilingual embeddings) and record results in `docs/feasibility-assessment.md`
+  - [x] 0.3 Write `requirements.md`, `design.md`, `tasks.md` and the six steering documents
+  - _Requirements: 51.1, 51.2_
+
+- [ ] 1. Phase 1 — Foundation
+  - [ ] 1.1 Toolchain and repository
+    - Confirm Node ≥ 24.15 (or 26.x). Stop with instructions if it is older.
+    - Create `package.json` (engines, `type: module`, `#shared/* #server/* #client/*` subpath imports, scripts), `.nvmrc`, `.editorconfig`, the MIT `LICENSE` and `.vscode/extensions.json`.
+    - Verify: `node -v` passes the check; `git status` shows no ignored files tracked.
+    - _Requirements: 51.1, 53.1, 53.4_
+  - [ ] 1.2 Scaffold the app
+    - Vite 8 + React 19 + TypeScript 6. Separate tsconfigs for client, server and shared, with `erasableSyntaxOnly`.
+    - Tailwind 4 through `@tailwindcss/vite`, Hono server entry and `createApp()`, and a Vite dev proxy for `/api`.
+    - ESLint 9 (typescript-eslint, jsx-a11y, react-hooks) and Prettier. Vitest projects `node` and `jsdom`.
+    - The `dev` script runs Vite and `node --watch src/server/main.ts`.
+    - Verify: `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass; `GET /api/health` returns 200 through the Vite proxy.
+    - _Requirements: 52.5, 53.2_
+  - [ ] 1.3 Secret scanning
+    - Write `scripts/check-secrets.mjs`: patterns for OpenAI, Groq, Google, AWS, generic `*_KEY`/`*_SECRET` assignments, private keys, and URLs with embedded passwords; placeholders allowed. Wire it into `npm run check:secrets` and `verify`.
+    - Write `scripts/hooks/secret-guard.mjs`: reads the PreToolUse JSON from stdin, scans the proposed content, exits 2 with a reason when it finds a credential.
+    - Add unit tests for both scripts, using synthetic key-shaped strings built at runtime.
+    - Verify: tests pass; the scanner reports zero findings in the repository.
+    - _Requirements: 43.7_
+  - [ ] 1.4 Kiro hooks, created with Kiro's hook tooling, with every trigger verified
+    - `secret-guard` (PreToolUse on write tools), `typecheck-on-save` (PostFileSave on `.ts`/`.tsx`), `related-tests-on-save` (PostFileSave under `src/server` and `src/shared`, through `scripts/hooks/related-tests.mjs`), `api-db-test-check` (PostFileSave on routes, services and schema; agent prompt), and `session-context` (SessionStart, through `scripts/hooks/session-context.mjs`).
+    - Verify each trigger by causing it (for example, attempting a write that contains a synthetic key and confirming it is blocked). Record which outputs reach the agent. Convert or remove any hook that has no effect. Document everything in `docs/kiro-usage.md`.
+    - _Requirements: 51.3_
+  - [ ] 1.5 Custom agents
+    - In `.kiro/agents/`, create `echoes-frontend`, `echoes-backend`, `echoes-ai`, `echoes-security-reviewer` (read-only plus audit commands) and `echoes-qa` (tests only), with write scopes that don't overlap and steering resources.
+    - Verify: the files parse; each agent appears in the Kiro agent picker (the user confirms); a test delegation to `echoes-security-reviewer` produces a review without writing files.
+    - _Requirements: 51.4_
+  - [ ] 1.6 Configuration module
+    - `src/server/config.ts`: Zod-parsed environment, readable startup errors, capability detection.
+    - `.env.example` with every variable and no values for secrets.
+    - Verify: unit tests for valid and invalid environments; `fake` providers are rejected outside `NODE_ENV=test`.
+    - _Requirements: 42.1, 42.8, 53.1_
+  - [ ] 1.7 Database layer and row-level security
+    - Drizzle schema for every table in design.md §6.
+    - A client that chooses PGlite (with `@electric-sql/pglite-pgvector` and pg_trgm) or postgres.js.
+    - A generated migration plus `0001_security.sql` (extensions, the `echoes_app` role, `app_user_id()`, RLS enabled and forced, policies, grants).
+    - `withUserTx` and `withSystemTx`, with the `system-access.ts` allowlist.
+    - Verify: `tests/integration/rls.test.ts` covers P12 (isolation for read, insert, update and delete, and no context means no rows) and composite FK rejection across owners.
+    - _Requirements: 43.2, 32.3, 53.3_
+  - [ ] 1.8 Storage
+    - `StorageProvider` with `LocalDiskStorage` (key validation, Range reads) and `S3Storage`.
+    - Verify: unit tests for key traversal rejection, ranges, and idempotent and prefix deletes; S3 tests run against a mocked client.
+    - _Requirements: 7.7, 41.2, 50.3_
+  - [ ] 1.9 Server skeleton
+    - Middleware: request ID, secure headers (CSP per design.md §18.2), origin guard, JSON content-type rule, rate limiter, error mapper with `#shared/errors.ts`.
+    - pino with redaction; health and capabilities endpoints; static SPA serving in production.
+    - Verify: integration tests for headers, 403 on a foreign origin, 429 with `Retry-After`, the error shape with a request ID, no stack traces, and capabilities containing no secrets.
+    - _Requirements: 2.7, 42.2, 43.3–43.6_
+  - [ ] 1.10 Authentication
+    - Register, login, logout, session, password change and recovery code (generate, use, regenerate).
+    - scrypt hashing with a stored parameter string; a common-password list; sessions with idle and absolute expiry; per-email and per-IP limits; a dummy hash for unknown emails.
+    - Verify: unit tests (password policy, hash format, timing-safe compare) and integration tests (every criterion in Req 1–3, cookie flags in production mode, `ALLOW_REGISTRATION=false`).
+    - _Requirements: 1.1–1.6, 2.1–2.7, 3.1–3.5_
+  - [ ] 1.11 Design-system foundations
+    - `theme.css` tokens, self-hosted fonts, base styles and focus styles, text-scale and motion preferences.
+    - `components/ui` primitives: Button, IconButton, TextField, TextArea, Select, Checkbox, Switch, RadioGroup, Dialog, AlertDialog, Popover, Menu, Tabs, Toast, Tooltip, Badge, Card, EmptyState, Skeleton, ProgressBar, LiveRegion.
+    - Verify: `contrast.test.ts` passes for every documented pair; component tests for keyboard use and accessible names.
+    - _Requirements: 47.3–47.6, 47.8_
+  - [ ] 1.12 App shell and authentication pages
+    - Router with lazy routes for every page (placeholders that state their purpose until their own task).
+    - `PublicLayout`, `AppLayout` (sidebar, rail or bottom navigation; skip link), protected routes with `returnTo`, sign-up and sign-in pages, error boundary and a 404 page.
+    - Typed `apiFetch` with TanStack Query and an online manager.
+    - Verify: component tests for the forms' validation and errors; a manual check at 360, 768 and 1280 px.
+    - _Requirements: 2.6, 46.1–46.4, 49.1, 49.2, 49.5_
+  - [ ] 1.13 Onboarding and consent
+    - Steps: welcome, privacy explanation (can't be skipped), AI choices per capability (off by default, naming the configured provider and its policy link), recovery code (copy and print), optional birth year leading to chapter suggestions.
+    - Consent records API.
+    - Verify: integration tests for consent history and chapter suggestions; a component test that the privacy step can't be skipped.
+    - _Requirements: 4.1–4.6, 3.1, 42.6_
+
+- [ ] 2. Phase 2 — Core memory platform
+  - [ ] 2.1 Shared domain
+    - `limits.ts`, kinds, categories, original media, provenance labels, Zod schemas.
+    - `memory-date.ts` (normalize, validate, format).
+    - Verify: property tests P1 and P2; unit tests for leap years, invalid days, future dates, years before 1000, and formatting at each precision in two locales.
+    - _Requirements: 5.1–5.5, 29.1–29.4_
+  - [ ] 2.2 Memories API
+    - Create, read, update (with `expectedUpdatedAt`, 409 on conflict), list with filters, sorting and cursor pagination, trash, restore, delete forever, on-this-day and stats.
+    - Verify: integration tests; property test P5 (filter correctness and monotonicity); entries in the authorization matrix.
+    - _Requirements: 5.6, 9.2–9.4, 11.1, 11.3, 12.1, 45.1_
+  - [ ] 2.3 People, places, tags and chapters API
+    - CRUD, `PUT /memories/:id/links`, duplicate-name warning data, person page data (linked memories, unlinked mentions, shared experiences), place page data (earliest memory first), chapter membership (explicit or contained).
+    - Verify: integration tests including cross-owner link rejection, and deleting a person keeping its memories.
+    - _Requirements: 12.4, 27.1, 27.3, 32.1–32.5, 33.1–33.2, 34.1–34.3_
+  - [ ] 2.4 Job queue and worker
+    - Enqueue inside the transaction, active-job deduplication, claim with `SKIP LOCKED`, transient and permanent classification, backoff, stale recovery, maintenance timers, job status in memory responses and retry.
+    - Verify: integration tests with a fake clock for retries, failure messages, stale recovery and concurrency.
+    - _Requirements: 13.1–13.6_
+  - [ ] 2.5 Media upload pipeline
+    - Initialize (limits, quota, consent), streaming PUT with hashing and size enforcement, magic-byte allowlist, `media_derivatives` (sharp renditions with metadata stripped, EXIF date suggestion, duration), serving with Range and the media headers, deletion through `storage_deletions`.
+    - Verify: integration tests with real fixtures (valid JPEG, PNG, WebP, TIFF, WAV, WebM, MP3, MP4, PDF; disguised HTML, SVG, HEIC, oversize, truncated); property test P6; checksum unchanged after processing; GPS absent from renditions.
+    - _Requirements: 7.2–7.9, 10.4, 14.5, 43.8, 50.3_
+  - [ ] 2.6 Vault UI
+    - Memory cards (provenance badges, cassette and photo-mount motifs), filters reflected in the URL, sort options, cursor "Load more", empty states, selection mode for storybooks.
+    - Verify: component tests for filter-to-URL round trips and the empty-state messages.
+    - _Requirements: 9.1–9.7_
+  - [ ] 2.7 Add Memory UI
+    - Kind chooser, written-memory form with session-storage draft autosave and writing prompts, `ApproximateDateInput`, `PeoplePicker`, place and tag pickers, `UploadDropZone` (consent, per-file progress and status, server-confirmed "ready"), EXIF date suggestion requiring acceptance.
+    - Verify: component tests (date input at each precision, upload statuses including failures, focus on the first invalid field).
+    - _Requirements: 6.1–6.5, 7.1, 7.4–7.6, 7.9_
+  - [ ] 2.8 Memory detail and edit
+    - Media viewer (photo lightbox with alt text, `AudioPlayer` with speed and transcript, video with captions when available, PDF), metadata, provenance sections, job status with retry, edit form with conflict handling, reorder pages, caption and alt-text editing, trash.
+    - Verify: component tests for AudioPlayer keyboard control and the provenance labels.
+    - _Requirements: 10.1–10.5, 11.2–11.3, 47.7_
+  - [ ] 2.9 People and Connections UI
+    - People list and search, person page (profile, memories, mini timeline, unlinked mentions with a link action, shared experiences, link to the filtered timeline), places tab and place page, duplicate warning.
+    - Verify: component tests; an integration check of the shared-experience ranking.
+    - _Requirements: 32.2, 32.5, 33.1–33.3, 34.2_
+  - [ ] 2.10 Timeline
+    - `groupTimeline` in shared code, `GET /api/timeline`, the UI (spine, chapter bands, year navigator with focus management, granularity switch, filters, expandable cards with inline audio, person thread, add event, edit date, undated section, incremental rendering).
+    - Verify: property tests P3 and P4; integration tests for the filters; a performance check with 1,000 items (no long task over 200 ms).
+    - _Requirements: 26.1–26.5, 27.2, 28.1–28.4_
+  - [ ] 2.11 Dashboard
+    - Quick actions, recent memories, items needing attention, on this day, rotating story prompts, counts by kind, and an empty-archive guide.
+    - Verify: component tests for the empty and populated states.
+    - _Requirements: 45.1–45.2_
+  - [ ] 2.12 Trash
+    - Trash view (restore, delete forever, empty trash) and the 30-day purge timer.
+    - Verify: integration test that trashed memories are absent from every read path; the purge test uses a fake clock.
+    - _Requirements: 12.1–12.3_
+
+- [ ] 3. Phase 3 — AI capabilities
+  - [ ] 3.1 AI_Gateway
+    - Capability interfaces; `OpenAICompatibleTranscription`, `OpenAICompatibleGeneration` (json_schema, json_object fallback, Zod validation and one repair retry), `LocalEmbeddings` (e5 prefixes, lazy load, cache directory) and `OpenAICompatibleEmbeddings`.
+    - Consent checks, minimization, `ai_excluded` filtering, quotas and usage rows, timeouts, error classification; fake providers for tests.
+    - Verify: contract tests against a local mock HTTP server (multipart shape, response formats, 429/401/5xx mapping); quota and consent tests.
+    - _Requirements: 14.6, 23.7, 42.1–42.8_
+  - [ ] 3.2 Recorder
+    - The state machine (consent → permission → recording ⇄ paused → review → upload), MIME type selection, live waveform, 29-minute warning and 30-minute stop, discard confirmation, retry on failed upload, keyboard and screen-reader announcements, waveform peaks after recording.
+    - Verify: component tests with mocked MediaRecorder and getUserMedia (denied, no device, happy path); the E2E test uses Chromium's fake microphone.
+    - _Requirements: 8.1–8.7_
+  - [ ] 3.3 Transcription workflow
+    - The transcribe endpoint and job (25 MB guard, consent), transcript versions (provider, typed, edited), version history and restore, segment seeking, typed-transcript fallback.
+    - Verify: integration tests with the fake provider (success, failure with retries, consent missing, too large, quota); the original checksum is unchanged.
+    - _Requirements: 14.1–14.6, 15.1–15.5, 20.1_
+  - [ ] 3.4 Story Studio
+    - Prompt `story-draft@1` and its schema, `verifyEvidence`, the novelty check, the length warning, the draft job.
+    - Studio UI: player and transcript beside the draft, flag highlights, review confirmation, suggestion list with evidence and duplicate matching.
+    - Approval transaction (new story version, accepted links, date, tags, highlights, reindex), switching between story versions.
+    - Non-AI fallbacks: write it yourself, "Start from my transcript", name and year suggestions.
+    - Verify: P7 and P8; integration tests with crafted fake outputs (an invented name gets flagged, unverifiable evidence starts unselected, invalid JSON retries once then fails); approval keeps every version.
+    - _Requirements: 16.1–16.5, 17.1–17.5, 18.1–18.4, 19.1–19.4, 20.2–20.4_
+  - [ ] 3.5 Indexing
+    - Search document composer, chunker, `index_memory` and `reindex_all` jobs, model tracking, triggers on every indexed change.
+    - Verify: integration tests for the index being updated after edits and excluded after trash or delete, and re-index on model change.
+    - _Requirements: 25.1–25.4, 11.1_
+  - [ ] 3.6 Retrieval engine
+    - `parseQuery` (dates, kinds, people and aliases, relationships, places, tags, chapters, "first time", lessons), the four candidate lists, RRF fusion, relevance gate, explanations and excerpts.
+    - Verify: unit tests for the parser and explanations; P10 and P11; latency benchmark (p95 ≤ 1.5 s at 1,000 memories); `tests/relevance` fixture suite with recall@5 ≥ 0.8 and τ calibrated and recorded.
+    - _Requirements: 21.1–21.7, 22.1–22.2_
+  - [ ] 3.7 Grounded answers
+    - Prompt `answer@1`, `validateAnswer` (citation filtering, sentence dropping, quote verification, inference marking), extractive and insufficient responses, the 45-second timeout fallback.
+    - Verify: P9; integration tests with fake outputs (uncited sentences, invented citations, a quote that isn't verbatim, timeout); `ai_excluded` memories never reach the provider.
+    - _Requirements: 23.1–23.7_
+  - [ ] 3.8 Echo Search UI
+    - Query box with example questions, interpretation chips that can be removed, result cards with reasons and excerpts, answer panel (AI or no-AI label, citation chips, inference tags, sources list), opening a memory with the excerpt highlighted, follow-up context chip, new-session reset, live-region announcements.
+    - Verify: P14 for `mergeFollowUp`; component tests for the chips and answer labels.
+    - _Requirements: 21.3, 22.3, 23.4, 24.1–24.3, 47.8_
+
+- [ ] 4. Phase 4 — Storytelling and sharing
+  - [ ] 4.1 Conversations API
+    - Threads, messages with sources, the 6-message context, prompt `converse@1`, the impersonation guard and refusal response, lesson highlights in retrieval, extractive fallback, rename and delete, redaction when a source memory is deleted.
+    - Verify: integration tests (grounded reply with source count, impersonation refusal for living and deceased people, an instruction inside a memory has no effect, redaction).
+    - _Requirements: 30.1–30.6, 31.1–31.5, 12.2_
+  - [ ] 4.2 Conversations UI
+    - Immersive thread view, starter questions, message provenance labels, source cards, quote styling, rename and delete.
+    - Verify: component tests for labels and the refusal display.
+    - _Requirements: 30.3, 31.4_
+  - [ ] 4.3 Storybooks API
+    - Create with templates and suggestions, set and reorder entries, entry edits, quote verification, the `storybook_narrative` job with novelty checks, publish, `needs_review` when a source memory is deleted.
+    - Verify: P15; integration tests for ordering, templates, narrative flags and the deletion effect.
+    - _Requirements: 35.1–35.4, 36.1–36.5, 37.3–37.4_
+  - [ ] 4.4 Storybook creator UI
+    - Template picker, memory selection (vault, search, timeline, person page), a reorderable GridList (drag and drop plus move buttons), editors for every text, quote picker, photo include and exclude, generate narrative, preview in PDF order, publish.
+    - Verify: component tests for keyboard reordering and the "AI draft" labels.
+    - _Requirements: 35.2–35.4, 36.3, 36.5, 37.1–37.2_
+  - [ ] 4.5 PDF export
+    - `StorybookDocument` (cover, dedication, contents, entries, provenance notes, closing page), bundled OFL fonts, JPEG renditions without EXIF, streamed response.
+    - Verify: integration test that the PDF starts with `%PDF`, contains the titles and provenance text (checked with text extraction), embeds no EXIF, and builds 50 entries with 100 photos in under 60 s.
+    - _Requirements: 38.1–38.4_
+  - [ ] 4.6 Sharing
+    - Invite creation (fragment token, stored hash, expiry, download flag), acceptance (single use, bound to the account, a uniform failure message), revoke, shared-with-me, share-access resolver projection, shared viewer page, shared media restricted to renditions and recordings.
+    - Verify: integration tests (a recipient sees only the projection; revoked, trashed, expired and reused invites are denied; the owner sees the grantee; shared content is absent from the recipient's search and conversations; no EXIF reaches recipients).
+    - _Requirements: 39.1–39.7_
+  - [ ] 4.7 Settings and Privacy page
+    - Profile, password, recovery code, text size and motion, AI choices with provider and policy, usage against limits, storage usage, active shares, export, account deletion, privacy notice page.
+    - Verify: component tests; integration tests for preferences.
+    - _Requirements: 3.4–3.5, 42.6, 47.6_
+  - [ ] 4.8 Data export and account deletion
+    - Streamed ZIP (JSON with schema version, offline `index.html`, originals), rate limit, deletion confirmation flow, system-transaction cascade, storage prefix deletion.
+    - Verify: integration tests (the ZIP lists every expected entry and excludes hashes and embeddings; memory use stays bounded on a 200 MB fixture; P13 zero residue in rows and files).
+    - _Requirements: 40.1–40.4, 41.1–41.3_
+
+- [ ] 5. Phase 5 — Quality
+  - [ ] 5.1 Landing page: dark hero with echo rings, the "formats that faded" story, how it works, privacy promises, demo entry. JavaScript ≤ 200 KB gzip.
+    - Verify: bundle size check in the build output; axe passes.
+    - _Requirements: 44.1–44.3_
+  - [ ] 5.2 Responsive pass at 320, 360, 768 and 1280 px across every page, with Playwright screenshots reviewed.
+    - _Requirements: 46.2–46.3_
+  - [ ] 5.3 Accessibility pass: axe on every page (zero serious or critical), a keyboard walkthrough of every journey, screen-reader labels and live regions, reduced motion, 125% text.
+    - _Requirements: 47.1–47.8_
+  - [ ] 5.4 End-to-end journeys in Playwright (desktop and Pixel 7), covering every flow in design.md §22.
+    - _Requirements: 52.1_
+  - [ ] 5.5 Security review by `echoes-security-reviewer`: authorization matrix complete, headers, CSP, upload fuzz cases, rate limits, `npm audit --omit=dev`, secret scan, logging review. Fix every finding or record it with a reason.
+    - _Requirements: 43.1–43.8_
+  - [ ] 5.6 Performance: route splitting, lazy images, API p95 benchmark (≤ 300 ms at 1,000 memories), search p95 check.
+    - _Requirements: 50.1–50.3, 21.6_
+  - [ ] 5.7 Error-handling review: offline, provider failures, quota, consent, conflicts; every message is user-safe and actionable.
+    - _Requirements: 49.1–49.5, 20.4_
+
+- [ ] 6. Phase 6 — Demo and deployment
+  - [ ] 6.1 Sample archive
+    - `npm run seed:demo` creating 12 or more memories across every kind, 5 people, 3 places, 3 chapters and 1 storybook, all labeled as sample content.
+    - Public domain or CC0 images with recorded sources; a synthetic-voice sample recording made with Windows speech synthesis.
+    - Optional `DEMO_SANDBOX` per-visitor archives that expire after 24 hours.
+    - _Requirements: 48.1–48.5_
+  - [ ] 6.2 Production configuration: `npm run build`, start script, migrations on start, SPA fallback, health check, `.env.example` complete.
+    - _Requirements: 53.1–53.2_
+  - [ ] 6.3 Deploy (needs the user): choose a host with ≥ 1 GB RAM, Postgres with pgvector, and storage; set environment variables; deploy; run the smoke checklist.
+    - _Requirements: 53.5_
+
+- [ ] 7. Phase 7 — Hackathon submission
+  - [ ] 7.1 README: problem, features, screenshots, quick start (zero accounts), environment variables, architecture, AI integrations and data handling, privacy and security, Kiro usage, testing, deployment, limitations.
+  - [ ] 7.2 `docs/kiro-usage.md`: specs, steering, hooks (with verification evidence), agents, MCP and powers evaluated versus used.
+  - [ ] 7.3 `docs/demo-script.md` (under 3 minutes) and `docs/devpost.md`.
+  - [ ] 7.4 Screenshots generated with Playwright into `docs/screenshots/`.
+  - [ ] 7.5 Final verification against every final acceptance criterion; update this file and design.md §25; publish the public repository (needs the user).
+  - _Requirements: 51.1–51.5, 53.4–53.5_
+
+- [ ]* 8. Stretch goals (P2, only after P0 and P1 are verified)
+  - [ ]* 8.1 Letter reader: AI transcription of scanned handwritten letters (vision model), using the same review and provenance flow as transcripts
+  - [ ]* 8.2 Query rewriting with an LLM for follow-ups (`rewrite@1`), with consent
+  - [ ]* 8.3 Private on-device transcription in the browser
+  - [ ]* 8.4 Transcript highlighting synchronized with playback when segments exist
