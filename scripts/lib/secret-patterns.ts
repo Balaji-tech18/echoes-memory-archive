@@ -56,7 +56,8 @@ const CODE_SECRET_NAME = String.raw`(?:[A-Za-z_$][\w$-]*?)?(?:api[_-]?key|secret
 const NAME_RULES: readonly Rule[] = [
   {
     name: 'secret-assignment',
-    pattern: new RegExp(String.raw`(?:^|[\s;])(?:export\s+)?(${ENV_SECRET_NAME})\s*[=:]\s*["']?([^\s"'#,;]+)`, 'gmd'),
+    // `[ \t]*`, not `\s*`: an empty `NAME=` must not take the next line as its value.
+    pattern: new RegExp(String.raw`(?:^|[\s;])(?:export[ \t]+)?(${ENV_SECRET_NAME})[ \t]*[=:][ \t]*["']?([^\s"'#,;]+)`, 'gmd'),
     valueGroup: 2,
     check: looksLikeCredential,
   },

@@ -25,6 +25,12 @@ describe('findSecrets (Req 43.7)', () => {
     expect(findSecrets(`const value = "${key}";`).length).toBeGreaterThan(0);
   });
 
+  it('never reads the next line as the value of an empty assignment (regression)', () => {
+    const envExample = ['S3_SECRET_ACCESS_KEY=', 'S3_FORCE_PATH_STYLE=false', 'AI_GENERATION_API_KEY=', 'AI_GENERATION_MODEL=', 'AI_EMBEDDINGS_API_KEY=', 'MODEL_CACHE_DIR=.cache/models'].join('\n');
+    expect(findSecrets(envExample)).toEqual([]);
+    expect(findSecrets(envExample.replace('AI_GENERATION_API_KEY=', `AI_GENERATION_API_KEY=Zq${alnum(30)}`))).toHaveLength(1);
+  });
+
   it('detects secret assignments in dotenv, shell and JSON syntax', () => {
     const value = `Zq${alnum(30)}`;
     expect(findSecrets(`AI_GENERATION_API_KEY=${value}`)).toHaveLength(1);

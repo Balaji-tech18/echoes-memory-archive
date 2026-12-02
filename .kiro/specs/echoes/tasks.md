@@ -43,7 +43,7 @@ This plan implements the requirements in `requirements.md` following `design.md`
     - In `.kiro/agents/`, create `echoes-frontend`, `echoes-backend`, `echoes-ai`, `echoes-security-reviewer` (read-only plus audit commands) and `echoes-qa` (tests only), with write scopes that don't overlap and steering resources.
     - Verify: the files parse; each agent appears in the Kiro agent picker (the user confirms); a test delegation to `echoes-security-reviewer` produces a review without writing files.
     - _Requirements: 51.4_
-  - [ ] 1.6 Configuration module
+  - [x] 1.6 Configuration module (`GROQ_API_KEY` or `OPENAI_API_KEY` alone configures transcription and generation; per-capability `AI_*` variables override; 31 tests)
     - `src/server/config.ts`: Zod-parsed environment, readable startup errors, capability detection.
     - `.env.example` with every variable and no values for secrets.
     - Verify: unit tests for valid and invalid environments; `fake` providers are rejected outside `NODE_ENV=test`.
