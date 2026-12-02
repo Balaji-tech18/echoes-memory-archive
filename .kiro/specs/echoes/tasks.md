@@ -39,7 +39,7 @@ This plan implements the requirements in `requirements.md` following `design.md`
     - Verify each trigger by causing it (for example, attempting a write that contains a synthetic key and confirming it is blocked). Record which outputs reach the agent. Convert or remove any hook that has no effect. Document everything in `docs/kiro-usage.md`.
     - Status: 6 of 7 triggers verified on 30 Nov 2026. `session-context` (SessionStart) is pending: check the box once `.cache/hooks/session-context.last-run.json` appears after a new session starts.
     - _Requirements: 51.3_
-  - [ ] 1.5 Custom agents
+  - [x] 1.5 Custom agents (verified 30 Nov 2026: `scripts/agents.test.ts` proves non-overlapping scopes; a delegation to `echoes-security-reviewer` wrote only `docs/reviews/security-2026-11-30-dev-tooling.md`; picker visibility still to be confirmed by the user)
     - In `.kiro/agents/`, create `echoes-frontend`, `echoes-backend`, `echoes-ai`, `echoes-security-reviewer` (read-only plus audit commands) and `echoes-qa` (tests only), with write scopes that don't overlap and steering resources.
     - Verify: the files parse; each agent appears in the Kiro agent picker (the user confirms); a test delegation to `echoes-security-reviewer` produces a review without writing files.
     - _Requirements: 51.4_

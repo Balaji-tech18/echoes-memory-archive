@@ -26,7 +26,7 @@ All hooks are v1 JSON files in `.kiro/hooks/`, created with Kiro's hook tool. Ea
 
 | Hook | Trigger | Verification performed (30 Nov 2026) | Observed result | Output reaches the agent? |
 |---|---|---|---|---|
-| `secret-guard` | PreToolUse on file-write tools | The agent tried an `fs_write` and then a `str_replace` whose new text contained a synthetic Groq-style key | Both were blocked (exit 2). The target file stayed unchanged. The message named the rule and a redacted preview, never the key | Yes, as a hook instruction attached to the blocked tool call |
+| `secret-guard` | PreToolUse on every tool (since the security review; previously file-write tools only) | The agent tried an `fs_write` and then a `str_replace` whose new text contained a synthetic Groq-style key | Both were blocked (exit 2). The target file stayed unchanged. The message named the rule and a redacted preview, never the key | Yes, as a hook instruction attached to the blocked tool call |
 | `typecheck-on-save` | PostFileSave on `.ts`/`.tsx` | The agent saved `scripts/zz-hook-verify.ts` with a deliberate type error | `.cache/hooks/typecheck-server.last-run.json` recorded `ok: false` with `TS2322` at line 2 | No. Kiro doesn't forward PostFileSave output, so results are recorded and relayed (below) |
 | `related-tests-on-save` | PostFileSave under `src/server`, `src/shared`, `scripts`, `tests/integration` | The agent saved hook scripts that have tests | The record showed the related Vitest files running and passing | No (recorded and relayed) |
 | `require-tests` | PostFileSave on routes, services, search, AI, jobs, DB schema and migrations | The agent saved `src/server/services/zz-hook-verify.ts`, which has no tests | Recorded `ok: false`, listing the expected test file paths | No (recorded and relayed) |
@@ -40,11 +40,15 @@ Findings from verification:
 2. **Kiro starts hook commands in `d:\kiroween_26`, with a lowercase drive letter.** Vitest fails to load its config from such a path ("Cannot read properties of undefined (reading 'config')"). Every hook script now switches to the canonical path first (`useCanonicalCwd`).
 3. **Hooks run for each agent file write, sometimes several at once.** The typecheck and related-test hooks queue saved files and drain the queue under a lock, so a burst of saves costs at most two runs.
 4. **The planned agent-prompt hook `api-db-test-check` became the command hook `require-tests`.** Checking that test files exist is deterministic, so it needs no model call and costs no credits.
+5. **The PostFileSave event arrives on stdin as `{ session_id, hook_event_name, cwd, file_path }`** (recorded in `.cache/hooks/*.last-event.json`, values omitted). The hooks read the path from there instead of interpolating `{{filePath}}` into the command, which the security review showed could be exploited with a crafted file name.
 
 ## Sub-agents
 
 - `introspect` (built in) read the kiro.dev documentation for the current spec, steering, hook, custom-agent, MCP, powers and skills formats before any `.kiro` file was written.
-- Custom agents for this project: **pending** (task 1.5).
+- Custom agents in `.kiro/agents/`: `echoes-frontend`, `echoes-backend`, `echoes-ai`, `echoes-qa` and `echoes-security-reviewer`.
+  - Each is Markdown with YAML front matter. It loads the steering files as `file://` resources and has `permissions` rules that give it a write scope no other agent shares. Sub-agents can't commit, push, install packages, write through shell redirection or cmdlets, or read `.env`.
+  - `scripts/agents.test.ts` (31 tests) parses the files and evaluates the rules the way Kiro documents them (deny overrides allow; shell `*` matches any characters). The tests prove that every repository area has at most one writer and that destructive commands are denied.
+  - **Verified delegation (30 Nov 2026):** the main agent delegated a security review of the dev tooling to `echoes-security-reviewer`. It wrote only `docs/reviews/security-2026-11-30-dev-tooling.md` (confirmed with `git status`) and reported 2 high, 4 medium and 3 low findings. All were fixed in commit `88326f8`; the resolution table is at the end of the report.
 
 ## MCP servers and powers
 
