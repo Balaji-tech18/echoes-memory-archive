@@ -4,7 +4,7 @@
     {
       "name": "Commit gate",
       "trigger": "PreToolUse",
-      "description": "Before the agent runs a shell command, blocks `git commit` (exit 2) while a typecheck, related-test or required-test check recorded by the save hooks still fails. Failing checks are re-run first, so stale failures never block.",
+      "description": "Before the agent runs a shell command that creates commits (git commit, merge, revert, cherry-pick, am, rebase), re-checks failing save-hook records and checks every changed file (typecheck, related tests, required tests, secret scan). Exit code 2 blocks the command while any check fails.",
       "matcher": "execute_pwsh|shell|bash|pwsh|command",
       "action": {
         "type": "command",

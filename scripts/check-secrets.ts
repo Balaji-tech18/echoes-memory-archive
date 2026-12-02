@@ -22,12 +22,17 @@ export function listCandidateFiles(cwd: string): string[] {
   return output
     .split('\0')
     .filter((file) => file.length > 0)
-    .filter((file) => !SKIPPED_FILES.has(file) && !BINARY_EXTENSIONS.has(extname(file).toLowerCase()));
+    .filter(isScannable);
+}
+
+/** Text files worth scanning: not binary by extension and not a generated lock file. */
+export function isScannable(file: string): boolean {
+  return !SKIPPED_FILES.has(file) && !BINARY_EXTENSIONS.has(extname(file).toLowerCase());
 }
 
 export function scanFiles(cwd: string, files: readonly string[]): { file: string; findings: ReturnType<typeof findSecrets> }[] {
   const results = [];
-  for (const file of files) {
+  for (const file of files.filter(isScannable)) {
     const path = `${cwd}/${file}`;
     let size: number;
     try {

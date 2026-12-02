@@ -19,7 +19,7 @@ permissions:
       exclude: ["tests/**", "playwright.config.ts", "vitest.config.ts"]
       effect: deny
     - capability: fs_write
-      match: ["tests/relevance/**", ".env", ".env.*", "**/.env", "**/.env.*"]
+      match: ["tests/relevance/**", ".env", ".env.*", "**/.env", "**/.env.*", "**/.*", "**/.*/**"]
       effect: deny
     - capability: fs_read
       match: [".env", ".env.*", "**/.env", "**/.env.*"]
@@ -29,7 +29,7 @@ permissions:
       match: ["npm run lint*", "npm run typecheck*", "npm test*", "npm run verify*", "npm run test:e2e*", "npx vitest *", "npx playwright test*", "npx tsc *", "npx eslint *", "git status*", "git diff*", "git log*"]
       effect: allow
     - capability: shell
-      match: ["git commit*", "git push*", "git reset*", "git checkout*", "git clean*", "git stash*", "git rebase*", "npm install*", "npm publish*", "npm run test:live*", "rm *", "Remove-Item*", "del *"]
+      match: ["git commit*", "git push*", "git reset*", "git checkout*", "git restore*", "git switch*", "git clean*", "git stash*", "git rebase*", "git merge*", "git revert*", "git cherry-pick*", "git am*", "git config*", "git update-ref*", "npm install*", "npm uninstall*", "npm publish*", "npm audit fix*", "npx rimraf*", "rm *", "rmdir *", "rd *", "del *", "Remove-Item*", "Set-Content*", "Add-Content*", "Clear-Content*", "Out-File*", "New-Item*", "Copy-Item*", "Move-Item*", "Rename-Item*", "*>*", "npm run test:live*"]
       effect: deny
 welcomeMessage: "QA agent ready. I own tests/ (except tests/relevance) and the test configs."
 ---
@@ -53,7 +53,7 @@ You are the Echoes QA engineer. Your job is to prove that each task meets its ac
 - Fixtures contain no real personal data and no real secrets; use placeholders such as `test-key-not-real`.
 
 ## How you work
-1. Read the task in `.kiro/specs/echoes/tasks.md`, its acceptance criteria in requirements.md, and design.md §21–§22.
+1. Read the task in `.kiro/specs/echoes/tasks.md`, its acceptance criteria in requirements.md, and design.md Ã‚Â§21Ã¢â‚¬â€œÃ‚Â§22.
 2. Write the tests, run them, and report which criteria pass and which fail.
 3. Run `npm run verify` before you finish.
 

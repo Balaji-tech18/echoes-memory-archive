@@ -2,7 +2,7 @@
 // matching tests exist (testing-guidelines.md) and prints what is missing. Silent when complete.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { readStdin, recordRun, savedFilePath, useCanonicalCwd } from './lib/hook-io.ts';
+import { carriedFiles, readRecord, readStdin, recordEventShape, recordRun, savedFilePath, useCanonicalCwd } from './lib/hook-io.ts';
 
 function integrationTestsMentioning(needle: string): string[] {
   const dir = 'tests/integration';
@@ -45,18 +45,29 @@ export function missingTests(file: string): string[] {
   return missing;
 }
 
+/** Checks every file and reports the gaps. Deleted files are skipped. */
+export function requireTestsReport(files: readonly string[]): { ok: boolean; text: string } {
+  const gaps = files
+    .filter((f) => existsSync(f))
+    .map((f) => ({ file: f, missing: missingTests(f) }))
+    .filter((g) => g.missing.length > 0);
+  if (gaps.length === 0) return { ok: true, text: `require-tests: tests are in place for ${files.join(', ')}` };
+  const lines = gaps.map((g) => `require-tests: ${basename(g.file)} changed, but these are missing:\n- ${g.missing.join('\n- ')}`);
+  return { ok: false, text: `${lines.join('\n')}\nAdd them before marking the task complete (see .kiro/steering/testing-guidelines.md).` };
+}
+
 async function main(): Promise<void> {
   useCanonicalCwd();
-  const file = savedFilePath(await readStdin(), process.argv);
+  const rawEvent = await readStdin();
+  recordEventShape('require-tests', rawEvent);
+  const file = savedFilePath(rawEvent, process.argv);
   if (!file) return;
-  const missing = missingTests(file);
-  const report =
-    missing.length === 0
-      ? `require-tests: tests for ${basename(file)} are in place`
-      : `require-tests: ${basename(file)} changed, but these are missing:\n- ${missing.join('\n- ')}\n` +
-        'Add them before marking the task complete (see .kiro/steering/testing-guidelines.md).';
-  recordRun('require-tests', { file, ok: missing.length === 0, report });
-  if (missing.length > 0) console.log(report);
+  // Files with missing tests stay in the record until their tests exist, so a later complete file
+  // can't hide an earlier gap.
+  const files = [...new Set([...carriedFiles(readRecord('require-tests')), file])];
+  const { ok, text } = requireTestsReport(files);
+  recordRun('require-tests', { file, files, ok, report: text });
+  if (!ok) console.log(text);
 }
 
 if (import.meta.main) await main();

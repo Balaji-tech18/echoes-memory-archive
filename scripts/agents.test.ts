@@ -132,10 +132,44 @@ describe('custom agents (Req 51.4)', () => {
     }
   });
 
-  it('never lets a sub-agent commit, push or install packages', () => {
+  it('denies nested dotfiles and dot-directories inside each agent\'s own scope (review F8)', () => {
+    for (const [name, areas] of Object.entries(OWNERSHIP)) {
+      const agent = agents.find((a) => a.name === name)!;
+      const inside = PROBES[areas[0]!]!.replace(/[^/]+$/, '.hidden/x.ts');
+      expect(decide(agent, 'fs_write', inside), `${name} → ${inside}`).toBe('deny');
+    }
+  });
+
+  // Kiro shell patterns: `*` matches any sequence of characters, including `/` (kiro.dev/docs/permissions).
+  const shellMatches = (command: string, pattern: string) =>
+    new RegExp(`^${pattern.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 's').test(command);
+  const shellDenied = (agent: AgentConfig, command: string) =>
+    agent.permissions.rules.some((r) => r.capability === 'shell' && r.effect === 'deny' && (r.match ?? []).some((p) => shellMatches(command, p)));
+
+  it.each([
+    'git commit -m x',
+    'git push origin main',
+    'git restore src/server/app.ts',
+    'git switch -c other',
+    'git checkout -- src/client/app/App.tsx',
+    'git merge feature',
+    'git config core.hooksPath /dev/null',
+    'npm install left-pad',
+    'rm -rf src/server/db',
+    'Remove-Item -Recurse -Force src/shared',
+    'Set-Content src/server/x.ts hello',
+    'Add-Content .kiro/hooks/x.json y',
+    'Move-Item a.ts src/server/a.ts',
+    'echo hi > src/server/x.ts',
+  ])('denies every sub-agent the shell command %j (review F8)', (command) => {
+    for (const agent of agents) expect(shellDenied(agent, command), agent.name).toBe(true);
+  });
+
+  it('still lets every sub-agent run its checks', () => {
     for (const agent of agents) {
-      const denied = agent.permissions.rules.filter((r) => r.capability === 'shell' && r.effect === 'deny').flatMap((r) => r.match ?? []);
-      for (const command of ['git commit*', 'git push*', 'npm install*']) expect(denied, agent.name).toContain(command);
+      for (const command of ['npm run lint', 'npx vitest run src/x.test.ts', 'git status --short']) {
+        expect(shellDenied(agent, command), `${agent.name}: ${command}`).toBe(false);
+      }
     }
   });
 

@@ -1,11 +1,15 @@
-// Kiro PreToolUse hook: blocks agent file writes whose content contains a credential.
-// Reads the hook event JSON from stdin. Exit 2 blocks the tool call; stderr explains why.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Kiro PreToolUse hook on every tool: blocks a tool call whose input contains a credential, whether
+// it is a file write, a shell command (which could write a file or send the value elsewhere) or any
+// other tool. Reads the hook event JSON from stdin. Exit 2 blocks the call; stderr explains why.
+// It fails closed: unreadable, oversized or unscannable input blocks the call too.
 import { findSecrets, type SecretFinding } from '../lib/secret-patterns.ts';
+import { readStdinFully, recordEventShape, useCanonicalCwd } from './lib/hook-io.ts';
 
 const INPUT_KEYS = ['tool_input', 'toolInput', 'input', 'arguments', 'args', 'parameters', 'params'] as const;
 // The text being replaced is not new content; scanning it would block the removal of a secret.
 const IGNORED_FIELDS = new Set(['oldStr', 'old_str', 'oldString', 'old_string']);
+/** Larger inputs block instead of being scanned, so a slow scan can't run into the hook timeout. */
+export const MAX_SCAN_CHARS = 4_000_000;
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
@@ -29,49 +33,43 @@ function collectStrings(value: unknown, out: string[], field?: string): void {
   else if (isObject(value)) for (const [key, item] of Object.entries(value)) collectStrings(item, out, key);
 }
 
-export function inspectEvent(raw: string): { blocked: boolean; findings: SecretFinding[] } {
-  let event: unknown;
+export type Verdict = { blocked: false } | { blocked: true; reason: string; findings: SecretFinding[] };
+
+export function inspectEvent(raw: string): Verdict {
+  if (raw.length > MAX_SCAN_CHARS) {
+    return { blocked: true, reason: `the tool input is larger than ${MAX_SCAN_CHARS} characters, too large to scan for credentials; write it in smaller pieces`, findings: [] };
+  }
+  let strings: string[];
   try {
-    event = JSON.parse(raw);
+    strings = [];
+    collectStrings(toolInputOf(JSON.parse(raw)), strings);
   } catch {
     // Not JSON: scan the raw text so a malformed event can't smuggle a secret through.
-    const findings = findSecrets(raw);
-    return { blocked: findings.length > 0, findings };
+    strings = [raw];
   }
-  const strings: string[] = [];
-  collectStrings(toolInputOf(event), strings);
   const findings = strings.flatMap((s) => findSecrets(s));
-  return { blocked: findings.length > 0, findings };
+  if (findings.length === 0) return { blocked: false };
+  const summary = findings.slice(0, 5).map((f) => `${f.rule} (line ${f.line}, ${f.preview})`).join('; ');
+  return { blocked: true, reason: `it appears to contain a credential: ${summary}`, findings };
 }
 
-/** Records only the event's shape (key names, never values) so hook verification can be documented. */
-function recordShape(raw: string): void {
-  try {
-    const event: unknown = JSON.parse(raw);
-    const shape = isObject(event)
-      ? Object.fromEntries(Object.entries(event).map(([k, v]) => [k, isObject(v) ? Object.keys(v) : typeof v]))
-      : typeof event;
-    mkdirSync('.cache/hooks', { recursive: true });
-    writeFileSync('.cache/hooks/secret-guard-last-event.json', JSON.stringify({ at: new Date().toISOString(), shape }, null, 2));
-  } catch {
-    // Diagnostics must never affect the decision.
-  }
-}
+const ADVICE =
+  'Keep secrets in .env (git-ignored), read them in src/server/config.ts, and use placeholders such as ' +
+  '`AI_GENERATION_API_KEY=` or `test-key-not-real` in code, tests, commands and docs.';
 
 async function main(): Promise<void> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
-  const raw = Buffer.concat(chunks).toString('utf8');
-  recordShape(raw);
-  const { blocked, findings } = inspectEvent(raw);
-  if (!blocked) return;
-  const summary = findings.slice(0, 5).map((f) => `${f.rule} (line ${f.line}, ${f.preview})`).join('; ');
-  process.stderr.write(
-    `secret-guard blocked this write: it appears to contain a credential: ${summary}. ` +
-      'Keep secrets in .env (git-ignored), read them in src/server/config.ts, and use placeholders such as ' +
-      '`AI_GENERATION_API_KEY=` or `test-key-not-real` in code, tests and docs.\n',
-  );
-  process.exitCode = 2;
+  try {
+    useCanonicalCwd();
+    const { text, complete } = await readStdinFully(15_000);
+    recordEventShape('secret-guard', text);
+    const verdict: Verdict = complete ? inspectEvent(text) : { blocked: true, reason: 'the tool input could not be read completely', findings: [] };
+    if (!verdict.blocked) return;
+    process.stderr.write(`secret-guard blocked this tool call: ${verdict.reason}. ${ADVICE}\n`);
+    process.exitCode = 2;
+  } catch {
+    process.stderr.write(`secret-guard blocked this tool call: the credential check failed unexpectedly, so it fails closed. ${ADVICE}\n`);
+    process.exitCode = 2;
+  }
 }
 
 if (import.meta.main) await main();
