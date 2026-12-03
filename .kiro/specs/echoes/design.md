@@ -932,3 +932,39 @@ Later deviations are appended here with the date and the task that caused them.
 - Hook and secret-scan scripts are TypeScript run by Node's type stripping (`.ts`, not `.mjs`), so the scripts share the project's lint and typecheck.
 - Two hooks were added beyond the plan, `commit-gate` and `check-status`, because PostFileSave output doesn't reach the agent (§24).
 - `api-db-test-check` became the command hook `require-tests` (§24).
+
+**1–4 Dec 2026, phases 1–7.** This work was done in a copy of the repository unpacked from a GitHub ZIP, so it has no intermediate git history.
+
+- **Migrations (task 1.7).** The schema is hand-written SQL (`drizzle/0000_schema.sql`, `drizzle/0001_security.sql`), applied in order by `src/server/db/migrate.ts`, which records applied files in `echoes_migrations`. drizzle-kit doesn't generate migrations, so the `db:generate` script listed in `coding-standards.md` doesn't exist.
+- **Row-level security exceptions.**
+  - `users` has RLS enabled but not forced. `echoes_app` may read three columns (`id`, `display_name`, `email`) through two policies: its own row (`self_read`) and accounts that accepted its shares (`share_grantee_read`), so owners can see who accepted an invite.
+  - `storage_deletions` grants `echoes_app` INSERT only, so permanent deletion inside a user transaction can queue file removal without reading the queue.
+- **Jobs (§8).** Deduplication uses a unique index on `dedupe_key` where `status = 'queued'`, plus an active-job check, instead of the `(kind, memory_id)` index. Handlers open their own short transactions, because PGlite has a single connection. `run_after` defaults to `'-infinity'`.
+- **Storage (task 1.8).** Only `LocalDiskStorage` exists. `STORAGE_DRIVER=s3` stops the server at startup with an explanation.
+- **AI adapter (§4, §9).** The OpenAI-compatible adapter calls `fetch` directly; the `openai` package is still listed in `package.json` but unused. When both `GROQ_API_KEY` and `OPENAI_API_KEY` are set, the Groq preset wins. `store: false` is sent only to `api.openai.com`.
+- **PDF (§4, §14).** pdfkit with static Fontsource WOFF fonts replaces `@react-pdf/renderer`, whose documents are TSX, which Node's type stripping can't run. Variable WOFF2 fonts were rejected because fontkit throws a RangeError on them. The in-app preview is an HTML rendering in PDF order, because the CSP's `frame-ancestors 'none'` rules out showing the PDF in a frame.
+- **Data rules.**
+  - A memory date may not start after today, and a range must end on or before today.
+  - `stories` has a `dismissed_at` column for drafts the owner discards.
+  - Only approved stories are indexed for search.
+  - Ownership is checked before consent and capability, so another user's ID always returns 404.
+- **Search (§11).**
+  - Excerpts prefer chunks other than the title, which the result card already shows.
+  - Filler words ("happen", "happened", "occur" and their other forms) are generic words, so "What happened in 1998?" becomes a date filter.
+  - Lesson questions add the summary part "the life lessons you saved".
+  - Calibration for `Xenova/multilingual-e5-small`: τ = 0.82. The fixture run (43 memories, 24 queries) reached recall@5 0.972, and 3 unrelated queries returned nothing. The one miss: "our trip to the hills" didn't return the two Ooty memories.
+- **Cancelled downloads.** A download cancelled mid-stream crashed the server with an unhandled AbortError. `streamResponse()` in `src/server/http.ts` now ignores cancellation errors, the PDF renderer stops drawing once its output is destroyed, and the export's `drain()` also ends on `close`. `tests/integration/streams.test.ts` covers media, PDF and export downloads.
+- **Client behavior.**
+  - An approved AI-assisted story can't be edited in place, because saving would relabel AI text as "Written by you". "Write your own version" starts a user-written version instead.
+  - Accepting an invite takes an explicit "Accept and open" click. The token travels in the `#t=` fragment, is kept in sessionStorage, and is removed from the address bar.
+- **Testing (§22).**
+  - The end-to-end suite runs in desktop Chromium only, without the Pixel 7 project. Narrow layouts are checked by resizing to 360 and 768 px (320 px for the landing page), and by the 390 px phone screenshots.
+  - No end-to-end test records with a fake microphone. The recorder's states are covered by component tests with a mocked `MediaRecorder`.
+  - The suite runs with AI turned off. The AI paths were exercised once against Groq through the API by `npm run test:live`.
+  - Several planned component tests aren't written: UploadDropZone messages, CitationChip and SourceCard, ProvenanceBadge, PeoplePicker, AudioPlayer keyboard control, and storybook keyboard reordering. End-to-end journeys cover some of the same behavior; tasks.md lists each gap.
+  - The live provider check is a script, `tests/live/live-ai-check.ts`, run by `npm run test:live`, not a Vitest suite.
+  - `tsconfig.e2e.json` typechecks the Playwright files and `playwright.config.ts`, which need the DOM types; `npm run typecheck` covers all three projects.
+  - Coverage hasn't been measured against the targets above.
+  - Not run yet: the performance checks (API p95 at 1,000 memories, search p95, a 1,000-item timeline, a 50-entry PDF with 100 photos, and a 200 MB export).
+- **Build (§23).** There is no `build:server` script; the server always runs from source.
+- **Kiro hooks (§24).** The `session-context` SessionStart hook is still unverified. In the unpacked copy, no save hook wrote a record while the agent saved files (docs/kiro-usage.md).

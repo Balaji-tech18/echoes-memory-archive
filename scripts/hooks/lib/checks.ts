@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { plain } from './hook-io.ts';
 
-export type Project = 'client' | 'server';
+export type Project = 'client' | 'server' | 'e2e';
 
 export interface CheckResult {
   ok: boolean;

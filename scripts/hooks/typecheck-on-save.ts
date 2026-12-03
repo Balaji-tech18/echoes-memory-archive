@@ -8,6 +8,8 @@ export function projectsFor(file: string): Project[] {
   if (!/\.(ts|tsx)$/.test(file)) return [];
   if (file.startsWith('src/client/')) return ['client'];
   if (file.startsWith('src/shared/')) return ['server', 'client'];
+  // Playwright code runs callbacks in the browser, so it has its own project with the DOM types.
+  if (file.startsWith('tests/e2e/') || file === 'playwright.config.ts') return ['e2e'];
   if (/^(src\/server|tests|scripts)\//.test(file) || /^[^/]+\.config\.ts$/.test(file)) return ['server'];
   return [];
 }

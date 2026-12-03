@@ -32,7 +32,12 @@ All hooks are v1 JSON files in `.kiro/hooks/`, created with Kiro's hook tool. Ea
 | `require-tests` | PostFileSave on routes, services, search, AI, jobs, DB schema and migrations | The agent saved `src/server/services/zz-hook-verify.ts`, which has no tests | Recorded `ok: false`, listing the expected test file paths | No (recorded and relayed) |
 | `commit-gate` | PreToolUse on shell commands | The agent ran `git commit --dry-run` while a type error was recorded | Blocked (exit 2); the message listed the failing check and the error | Yes, as a hook instruction |
 | `check-status` | UserPromptSubmit | (1) Every user message since the hook was created arrives with an empty output block, which shows the command runs on each prompt. (2) The script was run with two recorded failures, then again after the faulty files were removed | (2) First run listed both failures; second run re-checked them, printed nothing and marked the records `ok: true` | Yes, appended to the user's message |
-| `session-context` | SessionStart | **Pending.** It fires only when a new Kiro session starts, and none has started since the hook was created. Each run writes `.cache/hooks/session-context.last-run.json` | The script's output was checked by running it manually | Pending verification |
+| `session-context` | SessionStart | **Not verified.** It fires only when a new Kiro session starts. Each run writes `.cache/hooks/session-context.last-run.json`, and that file has never appeared | The script's output was checked by running it manually | Not verified |
+
+**Status in this copy of the workspace.** The project later moved from `d:\kiroween_26` to a folder unpacked from a ZIP download, without its git history or its git-ignored `.cache/`. During the sessions here, the agent saved many `.ts` and `.tsx` files, yet no hook wrote a record to `.cache/hooks/`. The save hooks therefore either didn't fire for the agent's edits or failed before writing. Running `typecheck-on-save` by hand with a sample event worked and wrote its record (which was then removed). To re-check after opening the project in the Kiro IDE:
+
+1. Save any `.ts` file, then look for `.cache/hooks/typecheck-*.last-run.json`.
+2. Start a new session, then look for `.cache/hooks/session-context.last-run.json`.
 
 Findings from verification:
 
@@ -52,12 +57,21 @@ Findings from verification:
 
 ## MCP servers and powers
 
+No MCP server and no Kiro power was used to build Echoes.
+
 | Candidate | Status | Reason |
 |---|---|---|
-| Any MCP server | Not configured | No task has needed one yet |
-| GitHub MCP | Not used | Publishing uses the git CLI with the user's existing Git Credential Manager sign-in |
-| Playwright MCP | To be evaluated in Phase 5 | Could help with UI checks; the test suite uses Playwright directly either way |
-| Kiro powers | None installed | Hosting and database powers will be evaluated when a host is chosen (Phase 6) |
+| Playwright MCP | Evaluated, not used | The agent drove the real app through `@playwright/test` from the shell instead: the end-to-end suite, the axe checks and the screenshots are ordinary test files that anyone can re-run, which an MCP session wouldn't leave behind |
+| GitHub MCP | Not used | The repository hasn't been published from this workspace yet; the plan is the git CLI with the owner's existing sign-in |
+| Any other MCP server | Not configured | No task needed one |
+| Kiro powers | None installed | Hosting and database powers depend on a host, and none has been chosen (task 6.3) |
+
+## Testing work done by the agent
+
+- **End-to-end suite** (`tests/e2e/`): the agent wrote 22 Playwright journeys with axe-core checks, ran them against a production build, and fixed what they found. That included a server crash: a download cancelled mid-stream raised an error nothing handled, and Node exited. `tests/integration/streams.test.ts` now reproduces each case.
+- **Relevance suite** (`tests/relevance/`): a fictional 43-memory archive with 24 labeled questions, run with the real embedding model. Recall@5 rose from 0.931 to 0.972 after its misses showed that filler words such as "happened" were being searched as content. Each run writes `.cache/relevance-report.json` with the model, the relevance threshold (0.82) and every query's top five.
+- **Screenshots** (`npm run screenshots`): generated from the running app into `docs/screenshots/`.
+- **Live provider check** (`npm run test:live`): run once with the owner's Groq key and one synthetic recording, never as part of the default tests.
 
 ## Other agent tools used
 

@@ -129,3 +129,141 @@ html[data-motion='reduce'] *::after {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* ---- Motifs: the quiet Resurrection story (design-system.md) ----------------------------------- */
+
+/* Restoration: photos rest warm and faded, and come back to full color on hover or focus. */
+@layer components {
+  .restore {
+    filter: sepia(0.55) saturate(0.75) contrast(0.95);
+    transition: filter 400ms var(--ease-gentle);
+  }
+  .memory-card:hover .restore,
+  .memory-card:focus-within .restore,
+  .restore:hover {
+    filter: none;
+  }
+
+  /* Photo mounts: an ivory mat with four paper corners. */
+  .photo-mount {
+    position: relative;
+    border-radius: var(--radius-photo);
+  }
+  .photo-mount::before,
+  .photo-mount::after {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    background: linear-gradient(135deg, var(--color-parchment-300) 50%, transparent 50%);
+    pointer-events: none;
+  }
+  .photo-mount::before {
+    top: 2px;
+    left: 2px;
+  }
+  .photo-mount::after {
+    bottom: 2px;
+    right: 2px;
+    transform: rotate(180deg);
+  }
+
+  /* Letters: a deckled top edge. */
+  .deckled {
+    -webkit-mask: radial-gradient(6px at 6px 0, transparent 97%, #000) -6px 0 / 12px 100% repeat-x;
+    mask: radial-gradient(6px at 6px 0, transparent 97%, #000) -6px 0 / 12px 100% repeat-x;
+    border-radius: 0 0 var(--radius-input) var(--radius-input);
+  }
+
+  /* The golden thread down the timeline. */
+  .golden-thread {
+    background: linear-gradient(to bottom, var(--color-amber-700), var(--color-gold-300), var(--color-amber-700));
+  }
+
+  .paper {
+    background-color: var(--color-parchment-100);
+    background-image: radial-gradient(rgb(31 26 22 / 0.025) 1px, transparent 1px);
+    background-size: 3px 3px;
+  }
+}
+
+@keyframes reel-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.reel-spin {
+  animation: reel-spin 2.4s linear infinite;
+}
+
+@keyframes echo-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+.echo-ring {
+  transform-origin: 32px 32px;
+  animation: echo-pulse 4.2s var(--ease-gentle) infinite;
+}
+.echo-ring-2 {
+  animation-delay: 0.6s;
+}
+.echo-ring-3 {
+  animation-delay: 1.2s;
+}
+
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.rec-dot {
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Flagged words in AI drafts (Req 18.1): highlighted with an underline as well as color. */
+mark.flag {
+  background-color: var(--color-chapter-amber);
+  color: var(--color-ink-900);
+  text-decoration: underline wavy var(--color-danger-700);
+  text-underline-offset: 3px;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+/* Long timelines render section by section as they scroll into view (Req 26.5). */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-motion='system'] .restore {
+    filter: none;
+    transition: none;
+  }
+}
+html[data-motion='reduce'] .restore {
+  filter: none;
+  transition: none;
+}
+
+@media print {
+  nav,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+}

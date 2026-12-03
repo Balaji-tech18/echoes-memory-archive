@@ -33,7 +33,7 @@ export function readRecords(dir = HOOK_DIR): CheckRecord[] {
  * no current check produces (for example from a renamed hook): it is stale and must not block.
  */
 export function recheck(record: CheckRecord): CheckRecord | null {
-  const typecheck = record.name.match(/^typecheck-(client|server)$/);
+  const typecheck = record.name.match(/^typecheck-(client|server|e2e)$/);
   if (typecheck?.[1]) {
     const project = typecheck[1] as Project;
     const { ok, output } = runTypecheck(project, null);

@@ -42,6 +42,8 @@ export interface Config {
   session: { cookieSecure: boolean; cookieName: string };
   allowRegistration: boolean;
   demoSandbox: boolean;
+  /** Read the client IP from X-Forwarded-For (only behind a proxy you control). */
+  trustProxy: boolean;
   storageQuotaBytes: number;
   jobConcurrency: number;
   modelCacheDir: string;
@@ -219,6 +221,7 @@ export function loadConfig(env: Record<string, string | undefined>): ConfigResul
     session: { cookieSecure, cookieName: cookieSecure ? '__Host-echoes_session' : 'echoes_session' },
     allowRegistration: r.parse('ALLOW_REGISTRATION', bool, true, 'must be true or false'),
     demoSandbox: r.parse('DEMO_SANDBOX', bool, false, 'must be true or false'),
+    trustProxy: r.parse('TRUST_PROXY', bool, false, 'must be true or false'),
     storageQuotaBytes: r.parse('STORAGE_QUOTA_BYTES', int(1024 * 1024, 1024 ** 4), LIMITS.storageQuotaBytes, 'must be a whole number of bytes between 1 MiB and 1 TiB'),
     jobConcurrency: r.parse('JOB_CONCURRENCY', int(1, 8), 2, 'must be a whole number between 1 and 8'),
     modelCacheDir: r.raw('MODEL_CACHE_DIR') ?? '.cache/models',

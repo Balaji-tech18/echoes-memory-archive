@@ -1,7 +1,7 @@
 // `npm run check:secrets`: scans every tracked or untracked-but-not-ignored file for credentials.
 // Exits 1 when anything is found. Matches are printed redacted.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname } from 'node:path';
 import { findSecrets } from './lib/secret-patterns.ts';
 
@@ -14,15 +14,63 @@ const SKIPPED_FILES = new Set(['package-lock.json']);
 const MAX_BYTES = 2 * 1024 * 1024;
 
 export function listCandidateFiles(cwd: string): string[] {
-  const output = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  let output: string;
+  try {
+    output = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
+      cwd,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    // Not a git checkout (for example a downloaded ZIP): walk the tree with the .gitignore rules.
+    return walkIgnoring(cwd).filter(isScannable);
+  }
   return output
     .split('\0')
     .filter((file) => file.length > 0)
     .filter(isScannable);
+}
+
+/** The subset of .gitignore this repository uses: directory names, `*` globs and `!` exceptions. */
+export function gitignoreMatcher(text: string): (path: string, isDir: boolean) => boolean {
+  const rules = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+    .map((line) => {
+      const negate = line.startsWith('!');
+      const raw = negate ? line.slice(1) : line;
+      const dirOnly = raw.endsWith('/');
+      const pattern = raw.replace(/\/$/, '').replace(/^\//, '');
+      const re = new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '§§').replace(/\*/g, '[^/]*').replace(/§§/g, '.*')}$`);
+      return { negate, dirOnly, re, anchored: pattern.includes('/') };
+    });
+  return (path, isDir) => {
+    let ignored = false;
+    const base = path.split('/').pop() ?? path;
+    for (const r of rules) {
+      if (r.dirOnly && !isDir) continue;
+      if (r.re.test(r.anchored ? path : base)) ignored = !r.negate;
+    }
+    return ignored;
+  };
+}
+
+function walkIgnoring(cwd: string): string[] {
+  const ignored = gitignoreMatcher(existsSync(`${cwd}/.gitignore`) ? readFileSync(`${cwd}/.gitignore`, 'utf8') : '');
+  const out: string[] = [];
+  const walk = (rel: string) => {
+    for (const entry of readdirSync(rel ? `${cwd}/${rel}` : cwd, { withFileTypes: true })) {
+      const path = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.name === '.git') continue;
+      if (ignored(path, entry.isDirectory())) continue;
+      if (entry.isDirectory()) walk(path);
+      else out.push(path);
+    }
+  };
+  walk('');
+  return out.sort();
 }
 
 /** Text files worth scanning: not binary by extension and not a generated lock file. */

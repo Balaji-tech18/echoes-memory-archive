@@ -46,6 +46,9 @@ describe('hook helpers (Req 51.3)', () => {
     expect(projectsFor('src/shared/memory-date.ts')).toEqual(['server', 'client']);
     expect(projectsFor('src/server/app.ts')).toEqual(['server']);
     expect(projectsFor('vite.config.ts')).toEqual(['server']);
+    expect(projectsFor('tests/e2e/archive.spec.ts')).toEqual(['e2e']);
+    expect(projectsFor('playwright.config.ts')).toEqual(['e2e']);
+    expect(projectsFor('tests/integration/streams.test.ts')).toEqual(['server']);
     expect(projectsFor('README.md')).toEqual([]);
   });
 
