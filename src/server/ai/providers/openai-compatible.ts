@@ -21,6 +21,37 @@ import {
 
 const MB = 1024 * 1024;
 
+/**
+ * A reply the provider generated and then turned down itself: Groq's structured outputs answer
+ * HTTP 400 `json_validate_failed` with the reply in `failed_generation`, although strict mode is
+ * documented to rule that out (https://console.groq.com/docs/structured-outputs). The reply is
+ * derived from memory content, so it lives in a private field that no log serializer can see.
+ */
+class RejectedReply extends ProviderError {
+  readonly #text: string;
+
+  constructor(text: string) {
+    super('permanent', 'INVALID_OUTPUT', 'The provider turned down its own reply against the schema', 400);
+    this.#text = text;
+  }
+
+  get text(): string {
+    return this.#text;
+  }
+}
+
+function rejectedReply(errorBody: string): string | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(errorBody);
+  } catch {
+    return null;
+  }
+  const error = isRecord(body) ? body['error'] : undefined;
+  if (!isRecord(error) || error['code'] !== 'json_validate_failed') return null;
+  return typeof error['failed_generation'] === 'string' ? error['failed_generation'] : '';
+}
+
 async function call(url: string, init: RequestInit, signal: AbortSignal): Promise<unknown> {
   let response: Response;
   try {
@@ -30,8 +61,11 @@ async function call(url: string, init: RequestInit, signal: AbortSignal): Promis
     throw new ProviderError('transient', 'NETWORK', `Network error: ${(error as Error).name}`);
   }
   if (!response.ok) {
-    // Drain the body without keeping it: provider error text can echo request content.
-    await response.text().catch(() => '');
+    // The body is read only to recognise a turned-down reply. Any other error text is dropped,
+    // because provider error messages can echo request content.
+    const errorBody = await response.text().catch(() => '');
+    const rejected = response.status === 400 ? rejectedReply(errorBody) : null;
+    if (rejected !== null) throw new RejectedReply(rejected);
     const kind = classifyHttpStatus(response.status);
     const code = response.status === 401 || response.status === 403 ? 'AUTH' : response.status === 429 ? 'RATE_LIMITED' : response.status === 413 ? 'TOO_LARGE' : kind === 'transient' ? 'SERVER_ERROR' : 'BAD_REQUEST';
     throw new ProviderError(response.status === 413 ? 'permanent' : kind, code, `Provider answered HTTP ${response.status}`, response.status);
@@ -114,11 +148,18 @@ export class OpenAICompatibleGeneration implements GenerationProvider {
     };
     // OpenAI keeps chat completions for its dashboard unless told not to (Req 42.7).
     if (new URL(this.config.baseUrl).hostname === 'api.openai.com') body['store'] = false;
-    const result = await call(
-      `${this.config.baseUrl}/chat/completions`,
-      { method: 'POST', headers: { ...headers(this.config.apiKey), 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
-      signal,
-    );
+    let result: unknown;
+    try {
+      result = await call(
+        `${this.config.baseUrl}/chat/completions`,
+        { method: 'POST', headers: { ...headers(this.config.apiKey), 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+        signal,
+      );
+    } catch (error) {
+      // A reply the provider turned down goes through the same validation and repair as any other.
+      if (error instanceof RejectedReply) return { content: error.text, usage: { inputTokens: 0, outputTokens: 0 }, rejected: true };
+      throw error;
+    }
     const choice = isRecord(result) && Array.isArray(result['choices']) ? result['choices'][0] : undefined;
     const message = isRecord(choice) ? choice['message'] : undefined;
     const content = isRecord(message) ? message['content'] : undefined;
@@ -129,6 +170,7 @@ export class OpenAICompatibleGeneration implements GenerationProvider {
         inputTokens: typeof usage['prompt_tokens'] === 'number' ? usage['prompt_tokens'] : 0,
         outputTokens: typeof usage['completion_tokens'] === 'number' ? usage['completion_tokens'] : 0,
       },
+      rejected: false,
     };
   }
 
@@ -143,13 +185,16 @@ export class OpenAICompatibleGeneration implements GenerationProvider {
     // One repair attempt that names the validation problems (design.md §9.2, Req 16.3).
     const repairMessages = [
       ...messages,
-      { role: 'assistant', content: first.content.slice(0, 20_000) },
+      { role: 'assistant', content: first.content.slice(0, 20_000) || '(no reply)' },
       { role: 'user', content: `That reply did not match the required JSON schema: ${parsed.problem}. Reply again with only the corrected JSON object.` },
     ];
     const second = await this.complete(request as GenerationRequest<unknown>, repairMessages, signal);
     const reparsed = parse(request.schema, second.content);
     const usage = { inputTokens: first.usage.inputTokens + second.usage.inputTokens, outputTokens: first.usage.outputTokens + second.usage.outputTokens };
     if (reparsed.ok) return { data: reparsed.data, usage };
+    // A provider that turned down its own reply again is failing at its side, so the job is tried
+    // again later. A reply that breaks Echoes' own rules twice won't improve by asking again.
+    if (second.rejected) throw new ProviderError('transient', 'SERVER_ERROR', 'The provider turned down its own reply twice', 400);
     throw new ProviderError('permanent', 'INVALID_OUTPUT', `Model output failed validation twice: ${reparsed.problem}`);
   }
 }

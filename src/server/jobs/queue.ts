@@ -83,7 +83,10 @@ export async function markSucceeded(db: Db, jobId: string, now: Date): Promise<v
 export interface JobFailure {
   transient: boolean;
   code: string;
+  /** Shown while the job waits for another attempt. */
   userMessage: string;
+  /** Shown instead when a transient failure has used up every attempt, so it never promises a retry. */
+  finalMessage?: string;
 }
 
 /** Backoff for transient failures: 30 s × 2^(attempt−1), plus up to 20% jitter. */
@@ -121,7 +124,7 @@ export async function markFailed(db: Db, job: JobRow, failure: JobFailure, now: 
     } else {
       await tx
         .update(processingJobs)
-        .set({ status: 'failed', finishedAt: now, updatedAt: now, lockedAt: null, errorCode: failure.code, errorMessage: failure.userMessage })
+        .set({ status: 'failed', finishedAt: now, updatedAt: now, lockedAt: null, errorCode: failure.code, errorMessage: failure.finalMessage ?? failure.userMessage })
         .where(eq(processingJobs.id, job.id));
     }
   });

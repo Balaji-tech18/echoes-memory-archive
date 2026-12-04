@@ -52,12 +52,21 @@ const PROVIDER_MESSAGES: Record<ProviderError['code'], string> = {
   TOO_LARGE: 'This recording is larger than the AI service accepts (25 MB). You can type the transcript yourself.',
 };
 
+/** What a job says once a transient failure has used up its attempts (Req 49.3: no false promise of a retry). */
+const GAVE_UP_MESSAGES: Partial<Record<ProviderError['code'], string>> = {
+  TIMEOUT: 'The AI service kept taking too long to answer, so Echoes stopped trying. Your original is safe; try again later, or do this step yourself.',
+  NETWORK: 'The AI service couldn’t be reached, so Echoes stopped trying. Your original is safe; try again later, or do this step yourself.',
+  RATE_LIMITED: 'The AI service stayed too busy, so Echoes stopped trying. Your original is safe; try again later, or do this step yourself.',
+  SERVER_ERROR: 'The AI service kept having problems, so Echoes stopped trying. Your original is safe; try again later, or do this step yourself.',
+};
+
 /** Classifies any handler error for the queue (design.md §8): transient errors are retried. */
 export function classifyFailure(error: unknown): JobFailure {
   if (error instanceof JobError) return { transient: error.transient, code: error.code, userMessage: error.userMessage };
   if (error instanceof ProviderError) {
     const transient = error.kind === 'transient' && error.code !== 'INVALID_OUTPUT';
-    return { transient, code: `provider_${error.code.toLowerCase()}`, userMessage: PROVIDER_MESSAGES[error.code] };
+    const finalMessage = transient ? GAVE_UP_MESSAGES[error.code] : undefined;
+    return { transient, code: `provider_${error.code.toLowerCase()}`, userMessage: PROVIDER_MESSAGES[error.code], ...(finalMessage ? { finalMessage } : {}) };
   }
   if (error instanceof AppError) return { transient: false, code: error.code.toLowerCase(), userMessage: error.publicMessage };
   return { transient: false, code: 'internal', userMessage: 'Something went wrong while processing. Your original is safe; please try again.' };

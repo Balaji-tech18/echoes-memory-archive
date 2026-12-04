@@ -97,6 +97,28 @@ describe('generation', () => {
     expect([error.kind, error.code]).toEqual(['permanent', 'INVALID_OUTPUT']);
   });
 
+  it('repairs a reply the provider turned down against the schema, and has the job retried if it happens twice (Req 16.3)', async () => {
+    // Groq answers HTTP 400 json_validate_failed, with the reply in failed_generation, even in strict mode.
+    const turnedDown = (reply: string) =>
+      json(400, { error: { message: 'Generated JSON does not match the expected schema.', type: 'invalid_request_error', code: 'json_validate_failed', failed_generation: reply } });
+    handlers.push(turnedDown('{"answer":"almost","n":"two"}'), json(200, choice('{"answer":"fixed","n":2}')));
+    expect((await gen().generateJson({ system: 's', user: 'u', schema, schemaName: 't', maxOutputTokens: 10 }, signal())).data).toEqual({ answer: 'fixed', n: 2 });
+    const repair = JSON.parse(seen.at(-1)?.body.toString() ?? '{}');
+    expect(repair.messages.at(-2)).toEqual({ role: 'assistant', content: '{"answer":"almost","n":"two"}' });
+    expect(repair.messages.at(-1).content).toMatch(/^That reply did not match the required JSON schema: n: /);
+
+    handlers.push(turnedDown('{"answer":"private words","n":"x"}'), turnedDown('{"answer":"private words","n":"y"}'));
+    const twice = (await gen().generateJson({ system: 's', user: 'u', schema, schemaName: 't', maxOutputTokens: 10 }, signal()).catch((e: unknown) => e)) as ProviderError;
+    expect([twice.kind, twice.code, twice.status]).toEqual(['transient', 'SERVER_ERROR', 400]);
+    expect(`${twice.message} ${JSON.stringify(twice)}`).not.toContain('private words');
+
+    // Any other 400 is still a request the provider can't process.
+    handlers.push(json(400, { error: { code: 'invalid_request', message: 'secret prompt echoed back' } }));
+    const other = (await gen().generateJson({ system: 's', user: 'u', schema, schemaName: 't', maxOutputTokens: 10 }, signal()).catch((e: unknown) => e)) as ProviderError;
+    expect([other.kind, other.code]).toEqual(['permanent', 'BAD_REQUEST']);
+    expect(other.message).not.toContain('secret');
+  });
+
   it('times out with a transient error', async () => {
     handlers.push(() => undefined);
     const error = (await gen().generateJson({ system: 's', user: 'u', schema, schemaName: 't', maxOutputTokens: 10 }, AbortSignal.timeout(100)).catch((e: unknown) => e)) as ProviderError;

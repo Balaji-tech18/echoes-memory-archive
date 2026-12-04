@@ -78,7 +78,9 @@ describe('transcription (Req 14)', () => {
     }
     d = await alice.json(`/api/memories/${memory.id}`);
     expect(job()).toMatchObject({ status: 'failed', attempts: 3 });
-    expect(job().errorMessage).toMatch(/Echoes will try again|took too long/);
+    // The last attempt timed out. A failed job never promises another try (Req 49.3).
+    expect(job().errorMessage).toMatch(/kept taking too long to answer, so Echoes stopped trying/);
+    expect(job().errorMessage).not.toMatch(/will try again/);
     expect(d.needsAttention).toBe(true);
     expect((await alice.request(`/api/media/${assetId}/content`)).status).toBe(200);
     // A retry after the failure starts a new job (Req 13.3).
