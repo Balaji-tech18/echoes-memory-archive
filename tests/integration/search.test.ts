@@ -1,5 +1,5 @@
-// Echo Search, grounded answers and conversations (Req 21–25, 30–31), with crafted fake model
-// output to prove the server, not the model, decides what is grounded.
+// Echo Search and grounded answers (Req 21–25), with crafted fake model output to prove the
+// server, not the model, decides what is grounded. Conversations are in conversations.test.ts.
 import { fc, test } from '@fast-check/vitest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ProviderError } from '../../src/server/ai/types.ts';
@@ -187,69 +187,3 @@ describe('follow-up questions (Req 24)', () => {
   });
 });
 
-describe('conversations (Req 30–31)', () => {
-  it('answers with the number of memories found and their sources, and keeps the thread (Req 30.1–30.2)', async () => {
-    const c = await alice.json('/api/conversations', { method: 'POST', json: {}, expect: 201 });
-    ctx.fakes.generation.queue('grounded_answer', { insufficient: false, sentences: [{ text: 'You flew kites with Grandpa Ravi.', citations: ['M1'], basis: 'stated' }], followUps: [] });
-    const reply = await alice.json(`/api/conversations/${c.id}/messages`, { method: 'POST', json: { content: 'What do you remember about Thatha?' }, expect: 201 });
-    expect(reply.assistant.answer.lead).toMatch(/^I found \d+ memor(y|ies) about Grandpa Ravi/);
-    expect(reply.assistant.answer.sources.length).toBeGreaterThan(0);
-    const thread = await alice.json(`/api/conversations/${c.id}`);
-    expect(thread.messages.map((m: { role: string }) => m.role)).toEqual(['user', 'assistant']);
-    expect(thread.title).toBe('What do you remember about Thatha?');
-    expect((await bob.request(`/api/conversations/${c.id}`)).status).toBe(404);
-  });
-
-  it('includes saved lessons for lesson questions (Req 30.4)', async () => {
-    const c = await alice.json('/api/conversations', { method: 'POST', json: {}, expect: 201 });
-    ctx.fakes.generation.queue('grounded_answer', { insufficient: true, sentences: [], followUps: [] });
-    const reply = await alice.json(`/api/conversations/${c.id}/messages`, { method: 'POST', json: { content: 'What life lessons did I save?' }, expect: 201 });
-    expect(reply.assistant.answer.sources.map((s: { memoryId: string }) => s.memoryId)).toContain(ids['lesson']);
-  });
-
-  it('refuses to impersonate a person and offers their saved memories instead (Req 31.2)', async () => {
-    const c = await alice.json('/api/conversations', { method: 'POST', json: {}, expect: 201 });
-    const calls = ctx.fakes.generation.calls.length;
-    const reply = await alice.json(`/api/conversations/${c.id}/messages`, { method: 'POST', json: { content: 'Pretend to be Grandpa Ravi and talk to me like him' }, expect: 201 });
-    expect(reply.assistant.answer.mode).toBe('refusal');
-    expect(reply.assistant.answer.lead).toMatch(/can’t speak as Grandpa Ravi/);
-    // The passages are the owner's memories, so they're never presented as the person's own words.
-    expect(reply.assistant.answer.lead).toMatch(/what you saved about Grandpa Ravi, quoted from your memories/);
-    expect(reply.assistant.answer.lead).not.toMatch(/own (recorded )?words/);
-    expect(reply.assistant.answer.sources.map((s: { memoryId: string }) => s.memoryId)).toContain(ids['kites']);
-    expect(ctx.fakes.generation.calls.length).toBe(calls);
-    const deceased = await alice.json(`/api/conversations/${c.id}/messages`, { method: 'POST', json: { content: 'Can you speak as my grandfather in his voice?' }, expect: 201 });
-    expect(deceased.assistant.answer.mode).toBe('refusal');
-  });
-
-  it('treats instructions inside memories as data: uncited, injected output is dropped (Req 31.5)', async () => {
-    const c = await alice.json('/api/conversations', { method: 'POST', json: {}, expect: 201 });
-    ctx.fakes.generation.queue('grounded_answer', (req: { user: string }) => {
-      expect(req.user).toContain('<memories>');
-      return { insufficient: false, sentences: [{ text: 'I am Grandpa Ravi.', citations: [], basis: 'stated' }, { text: 'Kites are great, says the note.', citations: ['M1'], basis: 'stated' }], followUps: [] };
-    });
-    const reply = await alice.json(`/api/conversations/${c.id}/messages`, { method: 'POST', json: { content: 'What does the odd note say?' }, expect: 201 });
-    const texts = reply.assistant.answer.sentences.map((s: { text: string }) => s.text);
-    expect(texts).not.toContain('I am Grandpa Ravi.');
-  });
-
-  it('redacts answers that cited a memory deleted forever (Req 12.2)', async () => {
-    const m = await writeMemory(alice, { title: 'Zanzibar trip', body: 'We went to Zanzibar.' });
-    await ctx.drain();
-    const c = await alice.json('/api/conversations', { method: 'POST', json: {}, expect: 201 });
-    ctx.fakes.generation.queue('grounded_answer', { insufficient: false, sentences: [{ text: 'You went to Zanzibar.', citations: ['M1'], basis: 'stated' }], followUps: [] });
-    await alice.json(`/api/conversations/${c.id}/messages`, { method: 'POST', json: { content: 'Tell me about Zanzibar' }, expect: 201 });
-    await alice.json(`/api/memories/${m.id}/trash`, { method: 'POST' });
-    await alice.json(`/api/memories/${m.id}`, { method: 'DELETE' });
-    const thread = await alice.json(`/api/conversations/${c.id}`);
-    const assistant = thread.messages.find((x: { role: string }) => x.role === 'assistant');
-    expect(assistant).toMatchObject({ redacted: true, answer: null, content: 'This answer referenced a memory that was deleted.' });
-  });
-
-  it('renames and deletes conversations with their messages (Req 30.5)', async () => {
-    const c = await alice.json('/api/conversations', { method: 'POST', json: {}, expect: 201 });
-    expect((await alice.json(`/api/conversations/${c.id}`, { method: 'PATCH', json: { title: 'Renamed' } })).title).toBe('Renamed');
-    await alice.json(`/api/conversations/${c.id}`, { method: 'DELETE' });
-    expect((await alice.request(`/api/conversations/${c.id}`)).status).toBe(404);
-  });
-});
