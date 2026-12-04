@@ -45,7 +45,7 @@ Every text is labeled with where it came from: written by you, machine transcrip
 
 ## Accomplishments
 
-- 493 unit, property, integration and component tests, and 22 browser journeys with no serious or critical axe violations.
+- 512 unit, property, integration and component tests, and 22 browser journeys with no serious or critical axe violations.
 - Search recall@5 of 0.972 on a 43-memory fixture archive with 24 labeled questions; unrelated questions return nothing.
 - An opt-in browser run with Groq records through a fake microphone, then transcribes, drafts and approves a story, answers questions with citations, and drafts storybook paragraphs. Every screen passes the same axe checks.
 - Works fully without AI keys, and says plainly which features are off.

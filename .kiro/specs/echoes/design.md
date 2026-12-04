@@ -966,7 +966,7 @@ Later deviations are appended here with the date and the task that caused them.
   - Coverage hasn't been measured against the targets above.
   - Not run yet: the performance checks (API p95 at 1,000 memories, search p95, a 1,000-item timeline, a 50-entry PDF with 100 photos, and a 200 MB export).
 - **Build (§23).** There is no `build:server` script; the server always runs from source.
-- **Kiro hooks (§24).** The `session-context` SessionStart hook is still unverified. In the unpacked copy, no save hook wrote a record while the agent saved files (docs/kiro-usage.md).
+- **Kiro hooks (§24).** The `session-context` SessionStart hook is still unverified. In the unpacked copy, the save hooks wrote no records on 1–3 Dec, then fired again on 4 Dec (docs/kiro-usage.md).
 
 **4 Dec 2026, the AI journey in the browser (tasks 3.2, 5.3, 5.4).** Found by `npm run test:live:browser` with Groq:
 

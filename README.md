@@ -167,7 +167,7 @@ What was used, how each hook was verified, and what didn't work is in [`docs/kir
 
 | Command | What it runs | Last result |
 |---|---|---|
-| `npm run verify` | ESLint; TypeScript for the server, client and end-to-end projects; 493 unit, property, integration and component tests in 32 files; the secret scan | Passed (4 Dec 2026) |
+| `npm run verify` | ESLint; TypeScript for the server, client and end-to-end projects; 512 unit, property, integration and component tests in 36 files; the secret scan | Passed (4 Dec 2026) |
 | `npm run build` | Typecheck and production build | Passed (4 Dec 2026) |
 | `npm run test:e2e` | 22 Playwright journeys in Chromium against a production build, with an axe-core check (WCAG 2.2 AA rules; serious or critical violations fail) on every page the suite visits, and layout checks at 360 and 768 px (320 px for the landing page) | 22 passed (4 Dec 2026) |
 | `npm run test:relevance` | A fictional 43-memory archive with 24 labeled questions, using the real embedding model | recall@5 0.972 against a target of 0.8; 3 unrelated questions returned nothing (4 Dec 2026) |

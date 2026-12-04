@@ -34,10 +34,15 @@ All hooks are v1 JSON files in `.kiro/hooks/`, created with Kiro's hook tool. Ea
 | `check-status` | UserPromptSubmit | (1) Every user message since the hook was created arrives with an empty output block, which shows the command runs on each prompt. (2) The script was run with two recorded failures, then again after the faulty files were removed | (2) First run listed both failures; second run re-checked them, printed nothing and marked the records `ok: true` | Yes, appended to the user's message |
 | `session-context` | SessionStart | **Not verified.** It fires only when a new Kiro session starts. Each run writes `.cache/hooks/session-context.last-run.json`, and that file has never appeared | The script's output was checked by running it manually | Not verified |
 
-**Status in this copy of the workspace.** The project later moved from `d:\kiroween_26` to a folder unpacked from a ZIP download, without its git history or its git-ignored `.cache/`. During the sessions here, the agent saved many `.ts` and `.tsx` files, yet no hook wrote a record to `.cache/hooks/`. The save hooks therefore either didn't fire for the agent's edits or failed before writing. Running `typecheck-on-save` by hand with a sample event worked and wrote its record (which was then removed). To re-check after opening the project in the Kiro IDE:
+**Status in this copy of the workspace.** The project later moved from `d:\kiroween_26` to a folder unpacked from a ZIP download, without its git history or its git-ignored `.cache/`.
 
-1. Save any `.ts` file, then look for `.cache/hooks/typecheck-*.last-run.json`.
-2. Start a new session, then look for `.cache/hooks/session-context.last-run.json`.
+- **1–3 Dec:** no hook wrote a record to `.cache/hooks/`, although the agent saved many `.ts` and `.tsx` files.
+- **4 Dec:** the hooks fired for the agent's saves.
+  - `typecheck-on-save` recorded runs for the client, server and e2e projects. The e2e mapping was new that day.
+  - `related-tests-on-save` and `require-tests` recorded runs, and `secret-guard` recorded its events.
+  - `require-tests` flagged four changed modules whose test files didn't exist: the job queue, the job handlers, retrieval and conversations. `check-status` relayed that to the agent with the next prompt, and the agent added `queue.test.ts`, `handlers.test.ts`, `retrieval.test.ts` and `conversations.test.ts`.
+
+`session-context` still has no record. To check it, start a new Kiro session and look for `.cache/hooks/session-context.last-run.json`.
 
 Findings from verification:
 
