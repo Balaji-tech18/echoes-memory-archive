@@ -35,6 +35,7 @@ const TEXT_PAIRS: [string, string, number, string][] = [
   ['ink-500', 'parchment-100', 4.5, 'muted text on cards'],
   ['ink-700', 'parchment-100', 4.5, 'secondary text on cards'],
   ['ink-900', 'parchment-200', 4.5, 'chips, citation labels, selected rows'],
+  ['ink-700', 'parchment-200', 4.5, 'timestamp of the transcript segment being played'],
   ['amber-700', 'ivory-50', 4.5, 'links and accent text'],
   ['amber-700', 'parchment-100', 4.5, 'accent labels on cards'],
   ['ivory-50', 'amber-700', 4.5, 'primary buttons'],

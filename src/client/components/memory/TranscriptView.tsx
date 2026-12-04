@@ -78,7 +78,8 @@ export function TranscriptView({
                     active && 'bg-parchment-200',
                   )}
                 >
-                  <span className="mt-1 shrink-0 font-mono text-xs text-amber-700">{formatDuration(s.startMs)}</span>
+                  {/* amber-700 reaches only 4.47:1 on the parchment-200 of the row being played. */}
+                  <span className={cn('mt-1 shrink-0 font-mono text-xs', active ? 'text-ink-700' : 'text-amber-700')}>{formatDuration(s.startMs)}</span>
                   <span className="text-ink-900">{i === matchedSegment ? <MatchText text={s.text} match={match} /> : s.text}</span>
                 </button>
               </li>
