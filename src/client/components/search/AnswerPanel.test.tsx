@@ -58,9 +58,9 @@ describe('AnswerPanel', () => {
     expect(screen.getByText(/I looked for “the moon landing”/)).toBeDefined();
   });
 
-  it('shows a refusal to impersonate with the person’s own saved words', () => {
-    show({ ...base, mode: 'refusal', lead: 'Echoes doesn’t speak as Grandpa Ravi or anyone else. Here is what you saved about him, in his own words.', sentences: [{ text: '“Let the string go slowly.” — Kites on Marina Beach, 1994', citations: ['M1'], basis: 'stated' }] });
+  it('shows a refusal to impersonate with what the person saved about them', () => {
+    show({ ...base, mode: 'refusal', lead: 'I can’t speak as Grandpa Ravi. Here is what you saved about Grandpa Ravi, quoted from your memories:', sentences: [{ text: '“Let the string go slowly.” — Kites on Marina Beach, 1994', citations: ['M1'], basis: 'stated' }] });
     expect(screen.getByText('Echoes doesn’t speak as other people')).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'Their saved memories and words' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'What you saved about them' })).toBeDefined();
   });
 });

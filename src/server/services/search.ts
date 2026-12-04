@@ -5,7 +5,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { AnswerDto, AnswerSourceDto, SearchIntentDto, SearchResponseDto, SearchResultDto } from '#shared/api-types.ts';
 import { formatMemoryDate } from '#shared/memory-date.ts';
 import type { SearchContextTurn } from '#shared/schemas.ts';
-import { clipText } from '#shared/text/normalize.ts';
+import { clipText, normalizeForMatch } from '#shared/text/normalize.ts';
 import { KIND_LABELS, PROVENANCE_LABELS } from '#shared/vocab.ts';
 import { ANSWER_SYSTEM, ANSWER_VERSION, answerSchema, buildAnswerUser, CONVERSE_SYSTEM, CONVERSE_VERSION, type ContextExcerpt } from '../ai/prompts/answer.ts';
 import { ProviderError } from '../ai/types.ts';
@@ -150,10 +150,12 @@ export async function runSearch(deps: AppDeps, ownerId: string, req: SearchReque
       model,
     );
     const vocab = await searchVocabulary(tx, ownerId);
+    const asked = [...vocab.people.filter((p) => intent.personIds.includes(p.id)), ...vocab.places.filter((p) => intent.placeIds.includes(p.id))];
     const names = {
       people: new Map(vocab.people.map((p) => [p.id, p.name])),
       places: new Map(vocab.places.map((p) => [p.id, p.name])),
       tags: new Map(vocab.tags.map((t) => [t.id, t.name])),
+      mentions: [...new Set(asked.flatMap((e) => [e.name, ...e.aliases]).map(normalizeForMatch).filter(Boolean))],
     };
     const summaries = await summarize(
       tx,

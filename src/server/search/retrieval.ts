@@ -209,7 +209,13 @@ export function explain(
   candidate: Candidate,
   chunks: readonly ChunkRow[],
   intent: SearchIntentDto,
-  names: { people: Map<string, string>; places: Map<string, string>; tags: Map<string, string> },
+  names: {
+    people: Map<string, string>;
+    places: Map<string, string>;
+    tags: Map<string, string>;
+    /** Normalized names and aliases of the people and places the question is about. */
+    mentions: readonly string[];
+  },
   memory: { date: { precision: 'day' | 'month' | 'year' | 'decade' | 'range' | 'unknown'; start: string | null; end: string | null; approximate: boolean; note: string | null } },
   position: { isFirstDated: boolean },
 ): Explanation {
@@ -232,6 +238,12 @@ export function explain(
       }
     }
   }
+  // A question about a person or place shows a passage that names them (by name or alias), rather
+  // than whichever chunk sits closest in meaning, which is often a short caption.
+  for (const name of excerptChunk ? [] : names.mentions) {
+    excerptChunk = textual.find((c) => ` ${normalizeForMatch(c.content)} `.includes(` ${name} `));
+    if (excerptChunk) break;
+  }
   for (const link of candidate.entityLinks) {
     const [kind, id] = link.split(':') as [string, string];
     if (kind === 'person') reasons.push(`Linked to ${names.people.get(id) ?? 'a person you chose'}`);
@@ -248,12 +260,19 @@ export function explain(
   if (intent.kinds.length && reasons.length === 0) reasons.push('Matches the kind of memory you asked for');
   if (position.isFirstDated && intent.order === 'oldest') reasons.unshift('Earliest dated memory that matches');
   if (reasons.length === 0) reasons.push('Close in meaning to your question');
-  const bySim = [...textual, ...own.filter((c) => c.source === 'title')].sort((a, b) => (b.sim ?? -1) - (a.sim ?? -1));
-  const chosen = excerptChunk ?? (candidate.lesson ? undefined : bySim[0]) ?? textual[0] ?? own[0];
+  // Otherwise the closest passage in meaning: the memory's own words before media captions, and
+  // both before the title, which the result card already shows.
+  const bySim = (list: readonly ChunkRow[]) => [...list].sort((a, b) => (b.sim ?? -1) - (a.sim ?? -1));
+  const ranked = [
+    ...bySim(textual.filter((c) => c.source !== 'caption')),
+    ...bySim(textual.filter((c) => c.source === 'caption')),
+    ...own.filter((c) => c.source === 'title'),
+  ];
+  const chosen = excerptChunk ?? (candidate.lesson ? undefined : ranked[0]) ?? textual[0] ?? own[0];
   const excerptText = candidate.lesson && !excerptChunk ? candidate.lesson : (chosen?.content ?? '');
   const contextParts: string[] = [];
   let length = 0;
-  for (const c of [chosen, ...bySim].filter((c): c is ChunkRow => c !== undefined)) {
+  for (const c of [chosen, ...ranked].filter((c): c is ChunkRow => c !== undefined)) {
     if (contextParts.includes(c.content)) continue;
     if (length + c.content.length > 900 && contextParts.length > 0) break;
     contextParts.push(c.content);

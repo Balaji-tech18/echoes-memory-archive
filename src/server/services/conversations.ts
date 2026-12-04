@@ -96,7 +96,8 @@ export async function deleteConversation(deps: AppDeps, ownerId: string, convers
 
 function refusalLead(name: string | null): string {
   const who = name ?? 'anyone';
-  return `I can’t speak as ${who}. Echoes never imitates real people, living or deceased, or puts words in their mouths. Here is what you saved about ${name ?? 'them'}, in their own recorded words where you have them:`;
+  // The passages come from the owner's memories, so they are offered as that, not as the person's own words.
+  return `I can’t speak as ${who}. Echoes never imitates real people, living or deceased, or puts words in their mouths. Here is what you saved about ${name ?? 'them'}, quoted from your memories:`;
 }
 
 /**

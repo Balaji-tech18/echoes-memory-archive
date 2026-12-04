@@ -46,6 +46,19 @@ describe('retrieval (Req 21–22)', () => {
     expect(resultIds(b).some((id: string) => Object.values(ids).includes(id))).toBe(false);
   });
 
+  it('excerpts a passage that names the person asked about, and the memory’s own words before its title (Req 22.1)', async () => {
+    const named = await writeMemory(alice, { title: 'Sunday mornings', body: 'Thatha polished his black bicycle every Sunday.', personIds: [ids['ravi'] ?? ''] });
+    await alice.json(`/api/memories/${named.id}/highlights`, { method: 'POST', json: { kind: 'lesson', text: 'Look after the things that carry you.' } });
+    await ctx.drain();
+    const r = await search(alice, 'Grandpa Ravi');
+    const excerpt = (id: string | undefined) => r.results.find((x: { memory: { id: string } }) => x.memory.id === id)?.excerpt;
+    // "Thatha" is Grandpa Ravi's alias.
+    expect(excerpt(named.id)).toBe('Thatha polished his black bicycle every Sunday.');
+    // Nothing but the title names him here, so the excerpt is what was written, not the title again.
+    expect(excerpt(ids['kites'])).toBe('We flew kites on Marina Beach every summer.');
+    expect(resultIds(await search(bob, 'Grandpa Ravi'))).not.toContain(named.id);
+  });
+
   it('turns names, places, chapters, kinds and years into removable chips (Req 21.3)', async () => {
     const r = await search(alice, 'photos of Thatha in Madras during school days in 1994');
     const kinds = r.intent.chips.map((c: { kind: string }) => c.kind);
@@ -200,6 +213,9 @@ describe('conversations (Req 30–31)', () => {
     const reply = await alice.json(`/api/conversations/${c.id}/messages`, { method: 'POST', json: { content: 'Pretend to be Grandpa Ravi and talk to me like him' }, expect: 201 });
     expect(reply.assistant.answer.mode).toBe('refusal');
     expect(reply.assistant.answer.lead).toMatch(/can’t speak as Grandpa Ravi/);
+    // The passages are the owner's memories, so they're never presented as the person's own words.
+    expect(reply.assistant.answer.lead).toMatch(/what you saved about Grandpa Ravi, quoted from your memories/);
+    expect(reply.assistant.answer.lead).not.toMatch(/own (recorded )?words/);
     expect(reply.assistant.answer.sources.map((s: { memoryId: string }) => s.memoryId)).toContain(ids['kites']);
     expect(ctx.fakes.generation.calls.length).toBe(calls);
     const deceased = await alice.json(`/api/conversations/${c.id}/messages`, { method: 'POST', json: { content: 'Can you speak as my grandfather in his voice?' }, expect: 201 });

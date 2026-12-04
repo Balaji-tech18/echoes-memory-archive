@@ -121,7 +121,7 @@ export function AnswerPanel({ answer, dark = false, onFollowUp, showSources = tr
           </p>
         ))}
       {answer.notice && <p className={cn('text-base', dark ? 'text-mist-300' : 'text-ink-700')}>{answer.notice}</p>}
-      {showSources && <SourceList sources={answer.sources} dark={dark} heading={answer.mode === 'refusal' ? 'Their saved memories and words' : 'Sources'} />}
+      {showSources && <SourceList sources={answer.sources} dark={dark} heading={answer.mode === 'refusal' ? 'What you saved about them' : 'Sources'} />}
       {onFollowUp && answer.followUps.length > 0 && (
         <div>
           <h3 className={cn('mb-2 font-mono text-xs uppercase tracking-[0.14em]', dark ? 'text-mist-300' : 'text-ink-700')}>You could also ask</h3>
