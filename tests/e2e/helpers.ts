@@ -5,13 +5,16 @@ import { expect, type Page } from '@playwright/test';
 
 export const DEMO_STATE = '.cache/e2e/demo-state.json';
 
-/** Zero serious or critical axe-core violations under WCAG 2.2 AA rules (Req 47.2). */
-export async function expectAccessible(page: Page, label: string): Promise<void> {
+/**
+ * Zero serious or critical axe-core violations under WCAG 2.2 AA rules (Req 47.2). `soft` records
+ * a failure and lets the test go on, for journeys that should report every page's problems.
+ */
+export async function expectAccessible(page: Page, label: string, opts: { soft?: boolean } = {}): Promise<void> {
   await page.waitForLoadState('networkidle');
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   const blocking = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   const report = blocking.map((v) => `${v.id} (${v.impact}): ${v.help}\n  ${v.nodes.map((n) => n.target.join(' ')).slice(0, 5).join('\n  ')}`).join('\n');
-  expect(blocking, `${label}\n${report}`).toEqual([]);
+  (opts.soft ? expect.soft : expect)(blocking, `${label}\n${report}`).toEqual([]);
 }
 
 /** No horizontal scrolling at the current width, except inside media viewers (Req 46.3). */

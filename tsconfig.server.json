@@ -15,5 +15,5 @@
     "vitest.config.ts",
     "drizzle.config.ts"
   ],
-  "exclude": ["tests/e2e/**"]
+  "exclude": ["tests/e2e/**", "tests/live/**/*.spec.ts"]
 }

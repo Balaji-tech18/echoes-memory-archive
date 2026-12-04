@@ -48,6 +48,9 @@ describe('hook helpers (Req 51.3)', () => {
     expect(projectsFor('vite.config.ts')).toEqual(['server']);
     expect(projectsFor('tests/e2e/archive.spec.ts')).toEqual(['e2e']);
     expect(projectsFor('playwright.config.ts')).toEqual(['e2e']);
+    expect(projectsFor('playwright.live.config.ts')).toEqual(['e2e']);
+    expect(projectsFor('tests/live/ai-journey.spec.ts')).toEqual(['e2e']);
+    expect(projectsFor('tests/live/live-server.ts')).toEqual(['server']);
     expect(projectsFor('tests/integration/streams.test.ts')).toEqual(['server']);
     expect(projectsFor('README.md')).toEqual([]);
   });

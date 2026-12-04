@@ -34,7 +34,8 @@
     "make:fixtures": "node scripts/make-fixtures.ts",
     "make:demo-assets": "node scripts/make-demo-assets.ts",
     "screenshots": "node scripts/screenshots.ts",
-    "test:live": "node --env-file-if-exists=.env tests/live/live-ai-check.ts"
+    "test:live": "node --env-file-if-exists=.env tests/live/live-ai-check.ts",
+    "test:live:browser": "playwright test -c playwright.live.config.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
