@@ -23,7 +23,7 @@ The strategy is described in design.md §22. The correctness properties P1–P15
 | Integration | `tests/integration/<area>.test.ts` | Vitest `node` project, in-memory PGlite, `createApp()` |
 | Relevance | `tests/relevance/` | Real local embedding model; run with `npm run test:relevance` |
 | End-to-end | `tests/e2e/*.spec.ts` | Playwright with Chromium, desktop and Pixel 7, plus axe |
-| Live providers | `tests/live/` | Run only by `npm run test:live` when keys are present |
+| Live providers | `tests/live/` | Run only by `npm run test:live` (API) or `npm run test:live:browser` (Playwright with a fake microphone) when keys are present |
 
 ## Rules
 

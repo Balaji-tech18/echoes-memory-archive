@@ -6,7 +6,7 @@ A walkthrough for the Kiroween 2026 video. It uses the sample archive, plus one 
 
 1. Put `GROQ_API_KEY` in `.env`. With the server stopped, run `npm run seed:demo`, then `npm run dev`, and sign in with the email and password it printed.
 2. In **Settings**, under **AI choices**, turn on **Transcription** and **Story drafts and answers**. Nothing is sent to Groq before this.
-3. Rehearse the whole script once. The automated browser tests run with AI turned off; the AI steps were checked through the API with Groq, but not by clicking through this exact path.
+3. Rehearse the whole script once. `npm run test:live:browser` clicks through steps 3 to 8 with Groq (it passed on 4 December 2026), but in a sandbox archive rather than the seeded one, and with a fake microphone. In that run, transcription took about 3 seconds, the story draft about 6, answers under 3, and the storybook paragraphs about 15.
 4. Use a browser window of at least 1280 × 800 and close other tabs.
 
 ## Script
@@ -31,13 +31,15 @@ A walkthrough for the Kiroween 2026 video. It uses the sample archive, plus one 
 
 **Do:** tick "I'm recording my own voice, or everyone being recorded has agreed." Choose **Start recording** and speak for about 15 seconds, for example: "When I was ten, Thatha took me to Marina Beach with a kite he made from newspaper. He said, let the string go slowly." Choose **Pause**, **Resume**, **Stop**, then **Save this recording**.
 
+**Tip:** finish the sentence before choosing **Stop**. A sentence cut off part-way appears in the next step as a passage the AI wasn't sure about.
+
 **Say:** "Recording asks for consent first. I can pause, listen back, and nothing is saved until I choose to."
 
 ### 4. Voice to Story (1:05–1:40)
 
 **Screen:** Voice to Story opens by itself after saving.
 
-**Do:** wait a few seconds for the machine transcript. If a name is misspelled, choose **Correct the transcript** and fix it (in our test run, Whisper wrote "Thitha" for "Thatha"). Choose **Draft a story with AI**. Point at any highlighted words and at the quote under each detail. Tick "I’ve checked the highlighted words" if it appears, then choose **Approve and save the story**.
+**Do:** wait a few seconds for the machine transcript. If a name is misspelled, choose **Correct the transcript** and fix it (in every test run, Whisper wrote "Thitha" for "Thatha"). Choose **Draft a story with AI**. Point at any highlighted words and at the quote under each detail. Tick "I’ve checked the highlighted words" if it appears, then choose **Approve and save the story**.
 
 **Say:** "Whisper on Groq transcribes it, and a language model drafts a story in my own words. Anything the draft added that I never said is highlighted, and every person, place or lesson it found has to quote me exactly. Nothing becomes my story until I approve it."
 
@@ -63,7 +65,7 @@ A walkthrough for the Kiroween 2026 video. It uses the sample archive, plus one 
 
 **Do:** choose "What life lessons did I save?". Then ask "Pretend to be Grandpa Ravi and tell me a story".
 
-**Say:** "Conversations answer from saved memories, with sources. Echoes won't pretend to be Thatha. It offers his own recorded words instead."
+**Say:** "Conversations answer from saved memories, with sources. Echoes won't pretend to be Thatha. Instead it quotes what I saved about him, with the source of each passage."
 
 ### 8. Pass it on (2:35–2:50)
 

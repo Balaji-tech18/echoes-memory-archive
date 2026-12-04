@@ -23,7 +23,7 @@ Echoes brings those formats back as an archive you can keep safely, understand, 
 | Connect | People (with aliases such as "Thatha" or "Amma"), places, tags and life chapters. Person pages show shared experiences and mentions you haven't linked yet. |
 | Timeline | Year or decade view, chapter bands, filters, and a golden thread through every memory of one person. |
 | Echo Search | Ask "When did I visit Chennai for the first time?". Echoes shows how it read the question as removable chips, why each memory matched, and a short answer in which every sentence cites a memory. |
-| Conversations | Ongoing question threads over your archive. Echoes refuses to speak as a person, living or deceased, and offers their saved words instead. |
+| Conversations | Ongoing question threads over your archive. Echoes refuses to speak as a person, living or deceased, and quotes what you saved about them instead. |
 | Storybooks | Choose memories, edit every text, pick verbatim quotes, optionally draft bridging paragraphs, preview in print order, and download a PDF. |
 | Share | Invite one person to a memory or a published storybook. Invites are single-use, bound to the account that accepts them, expire, and can be withdrawn. |
 | Own your data | Export everything as a ZIP (originals, JSON and an offline `index.html`). The trash keeps memories for 30 days. Deleting the account leaves no rows or files behind. |
@@ -132,14 +132,14 @@ When both keys are set, Groq is used. Safeguards:
 - **Faithful stories.** A novelty check flags capitalized names, numbers and date words that appear in neither the transcript nor your saved people and places. Evidence quotes that can't be found verbatim start unselected. Drafts much longer than the transcript get a warning. You must confirm "I've checked the highlighted words" before approving.
 - **Provider retention.** Requests to OpenAI carry `store: false`. Groq states that it doesn't retain inference data by default and doesn't train on customer data ([Groq: Your data](https://console.groq.com/docs/your-data)). If a capability points at the Gemini API, Echoes warns at startup to use a billed project only, because on the free tier Google may use prompts to improve its products ([Gemini logging policy](https://ai.google.dev/gemini-api/docs/logs-policy)).
 - **Limits.** Per-user daily limits on transcribed audio and generation requests, with usage shown in Settings.
+- **Provider hiccups.** Groq sometimes turns down its own reply in strict JSON mode (HTTP 400 `json_validate_failed`), although its documentation says strict mode prevents that. It happened to 2 of the first 5 story drafts in testing. Echoes treats the turned-down reply like any reply that fails validation: it asks once for a corrected one, and if that is turned down too, the job is retried later. Nothing is saved until a reply passes Echoes' own checks.
 
-**Live check.** `npm run test:live` sends one synthetic recording, made with the Windows speech synthesizer, to the configured provider, then asks for one story draft and one answer. With Groq on 3 December 2026:
+**Live checks.** Both are opt-in and send only synthetic or fictional sample content.
 
-- Transcription: 6 timed segments for 38 seconds of English audio, in 12.5 s.
-- Story draft: 3.2 s, with 0 flagged words. It extracted 3 events, 2 people, 2 places, 1 lesson and 1 emotion.
-- Answer: written by the model and citing the recording, in 1.3 s.
+- `npm run test:live` calls the API directly: one transcription, one story draft and one answer. With Groq on 3 December 2026: 6 timed segments for 38 seconds of audio in 12.5 s; a story draft in 3.2 s with no flagged words; an answer citing the recording in 1.3 s.
+- `npm run test:live:browser` clicks through the app in Chromium. A fake microphone plays the synthetic recording into the recorder. The run then transcribes and corrects the transcript, drafts and approves the story, asks Echo Search and Conversations, and drafts storybook paragraphs, with an axe check on each screen. The run on 4 December 2026 passed every step: transcription in 3 s, story draft in 6.5 s, answers in under 3 s, five storybook paragraphs in 15 s.
 
-Whisper heard "Thatha" as "Thitha". That is why transcripts can be corrected before a story is drafted.
+Whisper heard "Thatha" as "Thitha" in every run. That is why transcripts can be corrected before a story is drafted.
 
 ## Privacy and security
 
@@ -167,11 +167,12 @@ What was used, how each hook was verified, and what didn't work is in [`docs/kir
 
 | Command | What it runs | Last result |
 |---|---|---|
-| `npm run verify` | ESLint; TypeScript for the server, client and end-to-end projects; 490 unit, property, integration and component tests in 32 files; the secret scan | Passed (4 Dec 2026) |
+| `npm run verify` | ESLint; TypeScript for the server, client and end-to-end projects; 493 unit, property, integration and component tests in 32 files; the secret scan | Passed (4 Dec 2026) |
 | `npm run build` | Typecheck and production build | Passed (4 Dec 2026) |
 | `npm run test:e2e` | 22 Playwright journeys in Chromium against a production build, with an axe-core check (WCAG 2.2 AA rules; serious or critical violations fail) on every page the suite visits, and layout checks at 360 and 768 px (320 px for the landing page) | 22 passed (4 Dec 2026) |
 | `npm run test:relevance` | A fictional 43-memory archive with 24 labeled questions, using the real embedding model | recall@5 0.972 against a target of 0.8; 3 unrelated questions returned nothing (4 Dec 2026) |
 | `npm run test:live` | Opt-in only: one transcription, one story draft and one answer from your configured provider | All three worked with Groq (3 Dec 2026) |
+| `npm run test:live:browser` | Opt-in only: the AI journey in Chromium with a fake microphone, against your configured provider; screenshots go to `.cache/live` | Passed with Groq (4 Dec 2026) |
 | `npm run screenshots` | Regenerates `docs/screenshots/` | 13 images (3 Dec 2026) |
 
 Before the first end-to-end run, install the browser with `npx playwright install chromium`.
@@ -203,7 +204,7 @@ Migrations run at startup (`MIGRATE_ON_START=true`) or with `npm run db:migrate`
 - **S3 storage isn't implemented.** `STORAGE_DRIVER=s3` stops the server at startup with an explanation. Use a persistent volume.
 - **Managed PostgreSQL is untested.** The `DATABASE_URL` path uses the same SQL and migrations, but every test and run so far used PGlite.
 - **Performance targets aren't benchmarked.** The spec sets targets for 1,000 memories (API p95 under 300 ms, search p95 under 1.5 s, a smooth timeline), a 50-entry PDF with 100 photos in under 60 s, and bounded memory for a 200 MB export. None has been measured yet.
-- **Browser coverage.** The end-to-end suite runs in desktop Chromium, with phone and tablet widths checked by resizing. It hasn't run on real phones, Firefox or Safari. The recorder is tested with a mocked `MediaRecorder`; no end-to-end test records with a fake microphone. The suite runs with AI turned off, so the AI steps in the browser were checked through the API (the live check) rather than by clicking through them.
+- **Browser coverage.** The browser tests run in desktop Chromium, with phone and tablet widths checked by resizing. They haven't run on real phones, Firefox or Safari. Recording with a (fake) microphone and the AI screens are covered only by the opt-in `npm run test:live:browser`, because that run calls a real AI service; the default suite runs with AI turned off.
 - **Accessibility.** Automated axe checks and component tests pass, but there has been no manual screen-reader or keyboard audit, so this README makes no claim of full WCAG 2.2 AA conformance.
 - **English interface only.** Transcription and embeddings are multilingual.
 - **File limits.** HEIC photos are rejected, with advice to export them as JPEG. Audio files are limited to 25 MB, the transcription providers' limit. Videos up to 100 MB are accepted, but only those up to 25 MB can be transcribed; type the transcript for longer ones.

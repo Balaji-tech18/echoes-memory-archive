@@ -7,7 +7,7 @@ This plan implements the requirements in `requirements.md` following `design.md`
 - `P#` marks a correctness property from design.md §21.
 - Tasks marked `*` are optional stretch goals (P2).
 
-**Status (4 Dec 2026):** Phases 1–7 are built and the app runs end to end. `npm run verify`, the end-to-end suite and the relevance suite pass. A box stays unchecked when part of its Verify step hasn't been done, and the task's **Status** line says what is missing. The main open items are S3 storage (1.8), the performance checks, the Pixel 7 and fake-microphone end-to-end tests, several component tests, the session-context hook (1.4), the app-wide security review (5.5), deployment (6.3) and the final sign-off (7.5). Deviations are in design.md §25.
+**Status (4 Dec 2026):** Phases 1–7 are built and the app runs end to end. `npm run verify`, the end-to-end suite, the relevance suite and the opt-in live journey with Groq (`npm run test:live:browser`) pass. A box stays unchecked when part of its Verify step hasn't been done, and the task's **Status** line says what is missing. The main open items are S3 storage (1.8), the performance checks, the Pixel 7 project and the remaining journeys, several component tests, the session-context hook (1.4), the app-wide security review (5.5), deployment (6.3) and the final sign-off (7.5). Deviations are in design.md §25.
 
 - [x] 0. Discovery and specification
   - [x] 0.1 Inspect the workspace, runtimes and Kiro configuration; check current package versions and AI provider documentation
@@ -163,10 +163,10 @@ This plan implements the requirements in `requirements.md` following `design.md`
     - Verify: contract tests against a local mock HTTP server (multipart shape, response formats, 429/401/5xx mapping); quota and consent tests.
     - Verified: `openai-compatible.test.ts` runs against a local HTTP server; consent and quota are tested in `studio.test.ts`. `npm run test:live` worked against Groq on 3 Dec 2026.
     - _Requirements: 14.6, 23.7, 42.1–42.8_
-  - [ ] 3.2 Recorder
+  - [x] 3.2 Recorder
     - The state machine (consent → permission → recording ⇄ paused → review → upload), MIME type selection, live waveform, 29-minute warning and 30-minute stop, discard confirmation, retry on failed upload, keyboard and screen-reader announcements, waveform peaks after recording.
     - Verify: component tests with mocked MediaRecorder and getUserMedia (denied, no device, happy path); the E2E test uses Chromium's fake microphone.
-    - Status: `Recorder.test.tsx` passes with a mocked MediaRecorder and getUserMedia (denied, no device, unsupported browser, the happy path, discard). Not done: the end-to-end test with Chromium's fake microphone.
+    - Verified: `Recorder.test.tsx` passes with a mocked MediaRecorder and getUserMedia (denied, no device, unsupported browser, the happy path, discard). The end-to-end recording with Chromium's fake microphone is in the opt-in live journey (`npm run test:live:browser`). It records, pauses, resumes, stops and saves a 22-second WebM, which then uploads and is processed; it passed on 4 Dec 2026. It is opt-in because the rest of that journey calls the AI provider (design.md §25).
     - _Requirements: 8.1–8.7_
   - [x] 3.3 Transcription workflow
     - The transcribe endpoint and job (25 MB guard, consent), transcript versions (provider, typed, edited), version history and restore, segment seeking, typed-transcript fallback.
@@ -253,10 +253,10 @@ This plan implements the requirements in `requirements.md` following `design.md`
     - Status: nine app pages are checked at 360 and 768 px, the landing page at 320, 360, 768 and 1280 px, and 13 screenshots at 1280 and 390 px were reviewed. Not done: every page at 320 px.
     - _Requirements: 46.2–46.3_
   - [ ] 5.3 Accessibility pass: axe on every page (zero serious or critical), a keyboard walkthrough of every journey, screen-reader labels and live regions, reduced motion, 125% text.
-    - Status: axe reports no serious or critical violations on every page the end-to-end suite visits. Not done: the keyboard walkthrough, a screen-reader check, reduced motion and 125% text.
+    - Status: axe reports no serious or critical violations on every page the end-to-end suite visits. The live journey adds the AI screens: transcript with segments, AI draft review, approved story, AI answers, conversation refusal, storybook drafts and the share dialog. It found one contrast failure, now fixed. Not done: the keyboard walkthrough, a screen-reader check, reduced motion and 125% text.
     - _Requirements: 47.1–47.8_
   - [ ] 5.4 End-to-end journeys in Playwright (desktop and Pixel 7), covering every flow in design.md §22.
-    - Status: 22 journeys pass in desktop Chromium. Not done: the Pixel 7 project, and the record (fake microphone), upload, typed-transcript, export and account-deletion journeys.
+    - Status: 22 journeys pass in desktop Chromium. The opt-in live journey (`npm run test:live:browser`) covers recording with a fake microphone, transcription, story review and approval, and the AI answers. Not done: the Pixel 7 project, and the upload, typed-transcript, export and account-deletion journeys.
     - _Requirements: 52.1_
   - [ ] 5.5 Security review by `echoes-security-reviewer`: authorization matrix complete, headers, CSP, upload fuzz cases, rate limits, `npm audit --omit=dev`, secret scan, logging review. Fix every finding or record it with a reason.
     - Status: covered by automated checks: the authorization matrix, headers and CSP, upload validation (P6) and rate limits; `npm audit --omit=dev` found 0 vulnerabilities and the secret scan is clean. Not done: the review by `echoes-security-reviewer` (only the dev tooling was reviewed, on 30 Nov) and the logging review.

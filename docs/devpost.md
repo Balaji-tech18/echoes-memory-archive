@@ -18,7 +18,7 @@ Echoes is a private archive for family memories.
 - **Voice to Story.** After the owner opts in, a recording is transcribed and drafted into a readable story in the speaker's own words. Words the draft added that the speaker never said are highlighted. Every extracted person, place, date or lesson must quote the transcript exactly. Nothing becomes a story until the owner approves it.
 - **Connect.** People with nicknames ("Thatha", "Amma"), places, tags and life chapters, shown on a timeline with a golden thread for each person.
 - **Echo Search.** Ask "When did I visit Chennai for the first time?". Echoes shows how it understood the question, why each memory matched, and a short answer in which every sentence cites a saved memory. If the archive doesn't hold the answer, it says so.
-- **Conversations.** Question threads over the archive. Echoes refuses to speak as a real person, living or deceased, and offers their saved words instead.
+- **Conversations.** Question threads over the archive. Echoes refuses to speak as a real person, living or deceased, and quotes what the owner saved about them instead.
 - **Storybooks.** Gather memories into a book, edit every word, preview it and download a PDF.
 - **Share and own.** Invite one person at a time with a single-use, expiring invite. Export everything as a ZIP, or delete the account and leave nothing behind.
 
@@ -40,13 +40,14 @@ Every text is labeled with where it came from: written by you, machine transcrip
 - **One database connection.** PGlite has a single connection, so background jobs open their own short transactions instead of holding one open.
 - **PDFs under Node's type stripping.** The planned React-based PDF renderer needs TSX, which Node's type stripping can't run, and variable fonts crashed the font parser. Storybooks are built with pdfkit and static open-license fonts instead.
 - **A crash found by the browser tests.** Cancelling a download mid-stream raised an error that nothing handled, and Node exited. Streams now treat a cancelled download as normal, and a regression test covers media, PDF and export downloads.
+- **A provider that breaks its own guarantee.** Groq's strict JSON mode is documented to always match the schema, yet it turned down its own story-draft reply in 2 of our first 5 tries. Echoes now treats that like any invalid reply: one repair request, then a later retry, and nothing saved until the reply passes Echoes' own checks.
 - **Hook output.** Kiro doesn't show save-time hook output to the agent, so save hooks record their results, and two hooks whose output does arrive report what is still failing.
 
 ## Accomplishments
 
-- 490 unit, property, integration and component tests, and 22 browser journeys with no serious or critical axe violations.
+- 493 unit, property, integration and component tests, and 22 browser journeys with no serious or critical axe violations.
 - Search recall@5 of 0.972 on a 43-memory fixture archive with 24 labeled questions; unrelated questions return nothing.
-- A live check with Groq transcribed a 38-second recording, drafted a story with no flagged words, and answered a question with a citation.
+- An opt-in browser run with Groq records through a fake microphone, then transcribes, drafts and approves a story, answers questions with citations, and drafts storybook paragraphs. Every screen passes the same axe checks.
 - Works fully without AI keys, and says plainly which features are off.
 
 ## What we learned

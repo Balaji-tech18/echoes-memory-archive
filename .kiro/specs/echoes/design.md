@@ -858,7 +858,7 @@ Each property is tested with fast-check (at least 200 runs, or 50 for database-b
 | Relevance | Vitest with the real local embedding model (cached) | Fixture archive of 40+ memories and 20+ labeled queries. Asserts recall@5 ≥ 0.8 and calibrates τ (Req 21.7) |
 | Component | Vitest + Testing Library + jsdom | ApproximateDateInput, Recorder state machine (mocked MediaRecorder), UploadDropZone messages, CitationChip and SourceCard, ProvenanceBadge, PeoplePicker keyboard use |
 | End-to-end | Playwright (Chromium, desktop 1280 px and Pixel 7) + `@axe-core/playwright` | Journeys: register → onboarding → write → upload photo → record (fake microphone) → typed transcript → timeline → search → conversation → storybook → PDF → export → delete account. axe on every page (Req 47.2) |
-| Live smoke (opt-in) | `npm run test:live` | Real provider calls when keys are present; never runs by default (Req 52.4) |
+| Live smoke (opt-in) | `npm run test:live` (API) and `npm run test:live:browser` (the AI journey in Chromium with a fake microphone) | Real provider calls when keys are present; never runs by default (Req 52.4) |
 
 Coverage target: at least 80% of lines in `src/shared` and `src/server/services|search|ai`, and at least 70% overall.
 
@@ -959,12 +959,22 @@ Later deviations are appended here with the date and the task that caused them.
   - Accepting an invite takes an explicit "Accept and open" click. The token travels in the `#t=` fragment, is kept in sessionStorage, and is removed from the address bar.
 - **Testing (§22).**
   - The end-to-end suite runs in desktop Chromium only, without the Pixel 7 project. Narrow layouts are checked by resizing to 360 and 768 px (320 px for the landing page), and by the 390 px phone screenshots.
-  - No end-to-end test records with a fake microphone. The recorder's states are covered by component tests with a mocked `MediaRecorder`.
-  - The suite runs with AI turned off. The AI paths were exercised once against Groq through the API by `npm run test:live`.
+  - The default suite runs with AI turned off and records nothing. Recording with Chromium's fake microphone happens in the opt-in live journey instead (`npm run test:live:browser`: `tests/live/ai-journey.spec.ts`, `playwright.live.config.ts`, `tests/live/live-server.ts`), because the rest of that journey calls the configured AI provider. It passed with Groq on 4 Dec 2026, with soft axe checks on every AI screen.
   - Several planned component tests aren't written: UploadDropZone messages, CitationChip and SourceCard, ProvenanceBadge, PeoplePicker, AudioPlayer keyboard control, and storybook keyboard reordering. End-to-end journeys cover some of the same behavior; tasks.md lists each gap.
-  - The live provider check is a script, `tests/live/live-ai-check.ts`, run by `npm run test:live`, not a Vitest suite.
-  - `tsconfig.e2e.json` typechecks the Playwright files and `playwright.config.ts`, which need the DOM types; `npm run typecheck` covers all three projects.
+  - The API live check is a script, `tests/live/live-ai-check.ts`, run by `npm run test:live`, not a Vitest suite.
+  - `tsconfig.e2e.json` typechecks the Playwright files (including `tests/live/*.spec.ts`) and both Playwright configs, which need the DOM types; `npm run typecheck` covers all three projects.
   - Coverage hasn't been measured against the targets above.
   - Not run yet: the performance checks (API p95 at 1,000 memories, search p95, a 1,000-item timeline, a 50-entry PDF with 100 photos, and a 200 MB export).
 - **Build (§23).** There is no `build:server` script; the server always runs from source.
 - **Kiro hooks (§24).** The `session-context` SessionStart hook is still unverified. In the unpacked copy, no save hook wrote a record while the agent saved files (docs/kiro-usage.md).
+
+**4 Dec 2026, the AI journey in the browser (tasks 3.2, 5.3, 5.4).** Found by `npm run test:live:browser` with Groq:
+
+- **Turned-down replies (§9.2).** Groq's strict structured outputs sometimes reject the model's own reply with HTTP 400 `json_validate_failed` and return it as `failed_generation`; this happened to 2 of the first 5 story drafts. Groq documents strict mode as guaranteeing schema adherence (https://console.groq.com/docs/structured-outputs). The adapter now treats such a reply like one that fails Zod validation, so it gets the one repair request. The reply text is kept in a private field and never logged. If the repair is turned down as well, the error is transient (`SERVER_ERROR`), so the job is retried with backoff. A reply that still fails Echoes' own Zod rules after the repair fails the job, as before.
+- **Final job messages (§8).** A transient failure that has used up its attempts now stores a final message ("…so Echoes stopped trying…") instead of the retry message, which promised "Echoes will try again" on a failed job (Req 49.3).
+- **Excerpts (§11).**
+  - For a question about a person or place, the excerpt is the first passage that names them, by name or alias.
+  - Otherwise it is the closest passage in meaning. The memory's own words (what was written, the story, the transcript, highlights) come before media captions, and both come before the title.
+  - This keeps captions such as "Sample illustration." out of answers.
+- **Declining to impersonate (§12).** The refusal now offers "what you saved about <name>, quoted from your memories". Before, it said "in their own recorded words", but the passages are the owner's memories, not the person's words. The sources heading reads "What you saved about them".
+- **Contrast.** The timestamp of the transcript segment being played uses `ink-700` instead of `amber-700`: amber-700 on parchment-200 is 4.47:1. The pair is in `contrast.test.ts`.

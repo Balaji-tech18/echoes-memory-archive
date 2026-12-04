@@ -71,7 +71,11 @@ No MCP server and no Kiro power was used to build Echoes.
 - **End-to-end suite** (`tests/e2e/`): the agent wrote 22 Playwright journeys with axe-core checks, ran them against a production build, and fixed what they found. That included a server crash: a download cancelled mid-stream raised an error nothing handled, and Node exited. `tests/integration/streams.test.ts` now reproduces each case.
 - **Relevance suite** (`tests/relevance/`): a fictional 43-memory archive with 24 labeled questions, run with the real embedding model. Recall@5 rose from 0.931 to 0.972 after its misses showed that filler words such as "happened" were being searched as content. Each run writes `.cache/relevance-report.json` with the model, the relevance threshold (0.82) and every query's top five.
 - **Screenshots** (`npm run screenshots`): generated from the running app into `docs/screenshots/`.
-- **Live provider check** (`npm run test:live`): run once with the owner's Groq key and one synthetic recording, never as part of the default tests.
+- **Live provider checks**, never part of the default tests: `npm run test:live` calls the API with one synthetic recording, and `npm run test:live:browser` (`tests/live/ai-journey.spec.ts`) clicks through the AI journey in Chromium with a fake microphone. Both ran with the owner's Groq key, at the owner's request. The browser run found four problems the AI-off suite couldn't, each now fixed and covered by a default test:
+  - Groq's strict JSON mode turned down its own story-draft reply (HTTP 400 `json_validate_failed`), and Echoes failed the draft for good. That reply now goes through the normal repair step.
+  - A job that had used up its retries still said "Echoes will try again".
+  - The timestamp of the transcript segment being played had 4.47:1 contrast, below the 4.5:1 that axe requires.
+  - Declining to speak as a person offered photo captions as "their own recorded words". It now quotes passages from the owner's memories that name the person.
 
 ## Other agent tools used
 
